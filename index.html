@@ -1,0 +1,2585 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ドリップコーヒー 出店会計</title>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --panel: #ffffff;
+    --text: #1f2328;
+    --muted: #6b7280;
+    --line: #d9dce1;
+    --primary: #1d6fd6;
+    --primary-dark: #1557a8;
+    --danger: #d23b3b;
+    --ok: #1f9d55;
+    --warn: #b7791f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 16px;
+  }
+  button, input, select { font: inherit; }
+  button {
+    cursor: pointer;
+    border: 1px solid var(--line);
+    background: #fff;
+    border-radius: 6px;
+    padding: 6px 12px;
+  }
+  button:hover { background: #eef1f5; }
+  button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+  button.primary:hover { background: var(--primary-dark); }
+  button.danger { color: var(--danger); border-color: #f0b8b8; }
+  button.danger:hover { background: #fdeeee; }
+  button:disabled { opacity: .4; cursor: default; }
+  input, select {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 6px 8px;
+    background: #fff;
+  }
+
+  /* ヘッダー */
+  header {
+    background: #24292f;
+    color: #fff;
+    padding: 8px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  header h1 { font-size: 18px; margin: 0 8px 0 0; }
+  header .event-box { display: flex; align-items: center; gap: 6px; }
+  header select { min-width: 160px; }
+
+  nav {
+    display: flex;
+    gap: 4px;
+    padding: 8px 16px 0;
+    background: #e3e6ea;
+    flex-wrap: wrap;
+  }
+  nav button {
+    border: none;
+    border-radius: 8px 8px 0 0;
+    background: transparent;
+    padding: 10px 18px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  nav button.active { background: var(--bg); color: var(--text); }
+
+  main { padding: 16px; max-width: 1200px; margin: 0 auto; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .panel h2 { margin: 0 0 12px; font-size: 18px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .muted { color: var(--muted); }
+  .hidden { display: none !important; }
+
+  /* 表 */
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 8px; border-bottom: 1px solid var(--line); text-align: left; }
+  th { font-size: 14px; color: var(--muted); font-weight: 600; }
+  td.num, th.num { text-align: right; }
+  tr.is-hidden td { color: #9aa1aa; background: #fafafa; }
+  .badge {
+    display: inline-block;
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: #e8eaee;
+    color: var(--muted);
+  }
+  .badge.on { background: #e3f4ea; color: var(--ok); }
+  .badge.drip { background: #f3e9df; color: #6f4e37; }
+  .ops { display: flex; gap: 4px; justify-content: flex-end; flex-wrap: wrap; }
+
+  /* 会計画面 */
+  .register {
+    display: grid;
+    grid-template-columns: 1fr 400px;
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 900px) { .register { grid-template-columns: 1fr; } }
+  .product-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 12px;
+  }
+  .product-btn {
+    min-height: 110px;
+    border: 2px solid #b9cdf0;
+    background: #eef4ff;
+    border-radius: 12px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    position: relative;
+    user-select: none;
+  }
+  .product-btn:hover { background: #dde9ff; }
+  .product-btn:active { transform: scale(.97); }
+  .product-btn .name { font-size: 20px; font-weight: 700; line-height: 1.2; word-break: break-all; }
+  .product-btn .price { font-size: 18px; color: var(--primary-dark); }
+  .product-btn .count {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    background: var(--danger);
+    color: #fff;
+    font-weight: 700;
+    min-width: 30px;
+    height: 30px;
+    border-radius: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 6px;
+  }
+  .cart { position: sticky; top: 12px; }
+  .cart-list { min-height: 60px; }
+  .cart-item {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .cart-item .nm { font-weight: 600; }
+  .cart-item .sub { font-size: 13px; color: var(--muted); }
+  .qty { display: flex; align-items: center; gap: 4px; }
+  .qty button { width: 38px; height: 38px; padding: 0; font-size: 20px; font-weight: 700; }
+  .qty input { width: 56px; text-align: center; height: 38px; }
+  .cart-item .amt { min-width: 76px; text-align: right; font-weight: 600; }
+  .sum-line { display: flex; justify-content: space-between; padding: 4px 0; }
+  .sum-line.total { font-size: 28px; font-weight: 800; border-top: 2px solid var(--text); margin-top: 8px; padding-top: 8px; }
+  .received-row { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+  .received-row input { flex: 1; font-size: 24px; text-align: right; height: 48px; }
+  .quick-cash { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 8px; }
+  .quick-cash button { padding: 8px 0; font-weight: 600; }
+  .change-line { font-size: 28px; font-weight: 800; }
+  .change-line.short { color: var(--danger); }
+  .confirm-btn { width: 100%; height: 64px; font-size: 24px; font-weight: 800; margin-top: 12px; }
+  .last-sale {
+    background: #e3f4ea;
+    border: 2px solid var(--ok);
+    border-radius: 10px;
+    padding: 12px;
+    margin-top: 12px;
+    text-align: center;
+  }
+  .last-sale .big { font-size: 32px; font-weight: 800; color: var(--ok); }
+  /* ドリップタブ */
+  .drip-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+  .cap-btn { width: 44px; height: 44px; font-size: 22px; font-weight: 800; padding: 0; }
+  .cap-value { font-size: 28px; min-width: 40px; text-align: center; }
+  .drip-heading { font-size: 22px !important; }
+  .drip-heading span { font-size: 18px; color: var(--muted); font-weight: 600; }
+  .brewing-h { color: #c25e00; }
+  .waiting-h { color: #4b5563; }
+  .brew-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+  .brew-card {
+    background: #fff1dc;
+    border: 3px solid #f0a030;
+    border-radius: 14px;
+    padding: 14px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    animation: brewPulse 2s ease-in-out infinite;
+  }
+  @keyframes brewPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(240,160,48,.45); }
+    50%      { box-shadow: 0 0 0 8px rgba(240,160,48,0); }
+  }
+  .brew-card .state { font-weight: 800; color: #c25e00; letter-spacing: .1em; }
+  .brew-card .no { font-size: 60px; font-weight: 900; color: #7a3d00; line-height: 1; }
+  .brew-card .no small { font-size: 18px; font-weight: 700; margin-right: 4px; }
+  .brew-card .pname { font-size: 20px; font-weight: 700; }
+  .brew-card .done-btn {
+    margin-top: 6px;
+    height: 56px;
+    font-size: 22px;
+    font-weight: 800;
+    background: var(--ok);
+    border-color: var(--ok);
+    color: #fff;
+    border-radius: 10px;
+  }
+  .brew-card .done-btn:hover { background: #17834a; }
+  .brew-empty {
+    border: 3px dashed #d9dce1;
+    border-radius: 14px;
+    min-height: 200px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #9aa1aa;
+    font-size: 22px;
+    font-weight: 700;
+  }
+  .wait-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .wait-card {
+    background: #eef0f3;
+    border: 2px solid #c9ced6;
+    border-radius: 12px;
+    padding: 10px;
+    text-align: center;
+    position: relative;
+  }
+  .wait-card .pos {
+    position: absolute;
+    top: 6px;
+    left: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 700;
+  }
+  .wait-card .no { font-size: 36px; font-weight: 900; color: #374151; line-height: 1.1; margin-top: 8px; }
+  .wait-card .no small { font-size: 14px; margin-right: 2px; }
+  .wait-card .pname { font-size: 15px; font-weight: 600; color: #4b5563; }
+
+  .drip-status {
+    background: #f3e9df;
+    color: #6f4e37;
+    border-radius: 8px;
+    padding: 8px 12px;
+    margin-bottom: 12px;
+    font-size: 16px;
+  }
+  .drip-status strong { font-size: 22px; }
+  .drip-status { cursor: pointer; border: 2px solid transparent; }
+  .drip-status:hover { border-color: #d6bfa8; }
+  .drip-status.busy { background: #fff1dc; color: #7a3d00; }
+  .drip-status-sub { font-size: 13px; margin-top: 2px; }
+  .drip-link { text-decoration: underline; white-space: nowrap; }
+  .last-sale .order-no-label { font-size: 14px; color: #6f4e37; font-weight: 700; }
+  .last-sale .order-no { font-size: 64px; font-weight: 900; color: #6f4e37; line-height: 1.1; margin-bottom: 6px; }
+
+  /* 割引（会計画面） */
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+  .chip {
+    border-radius: 18px;
+    padding: 6px 12px;
+    font-size: 14px;
+    border: 2px solid var(--line);
+    background: #fff;
+    color: var(--muted);
+  }
+  .chip.on { border-color: var(--warn); background: #fff6e5; color: #7a4f0d; font-weight: 700; }
+  .sum-line.discount { color: var(--danger); font-size: 15px; }
+
+  /* 割引設定画面 */
+  .form-grid { display: grid; grid-template-columns: 140px 1fr; gap: 10px 12px; align-items: center; }
+  .form-grid > label { color: var(--muted); font-size: 14px; }
+  .set-item { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .set-item select { min-width: 200px; }
+  .set-item input { width: 80px; }
+  .warn-text { color: var(--danger); font-size: 13px; }
+
+  /* 履歴 */
+  tr.voided td { color: #9aa1aa; text-decoration: line-through; }
+  tr.voided td.ops-cell, tr.voided td.state-cell { text-decoration: none; }
+  .badge.void { background: #fdeeee; color: var(--danger); }
+  .item-list { font-size: 14px; line-height: 1.5; }
+  .void-last { width: 100%; margin-top: 10px; }
+
+  /* 集計 */
+  .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+  .stat { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: #fafbfc; }
+  .stat .label { font-size: 13px; color: var(--muted); }
+  .stat .value { font-size: 26px; font-weight: 800; margin-top: 4px; }
+  .stat .note { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .stat.profit { background: #e3f4ea; border-color: #b6e0c6; }
+  .stat.profit.minus { background: #fdeeee; border-color: #f0b8b8; }
+  .stat.profit.minus .value { color: var(--danger); }
+  .summary-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { .summary-cols { grid-template-columns: 1fr; } }
+  tfoot td { font-weight: 700; border-top: 2px solid var(--text); }
+
+  /* ダイアログ */
+  dialog {
+    border: none;
+    border-radius: 10px;
+    padding: 20px;
+    min-width: 340px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.25);
+  }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  dialog h3 { margin: 0 0 12px; }
+  dialog label { display: block; margin: 10px 0 4px; font-size: 14px; color: var(--muted); }
+  dialog input, dialog select { width: 100%; }
+  dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+
+  /* トースト通知 */
+  #toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    background: #24292f;
+    color: #fff;
+    padding: 10px 20px;
+    border-radius: 8px;
+    opacity: 0;
+    transition: opacity .2s;
+    pointer-events: none;
+  }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>☕ ドリップコーヒー 出店会計</h1>
+  <div class="event-box">
+    <span>イベント：</span>
+    <select id="eventSelect"></select>
+    <button id="btnNewEvent">＋ 新規イベント</button>
+    <button id="btnRenameEvent">名前変更</button>
+    <button id="btnDeleteEvent" class="danger" style="background:#fff">削除</button>
+  </div>
+</header>
+
+<nav id="tabs">
+  <button data-tab="register">会計</button>
+  <button data-tab="drip">☕ ドリップ</button>
+  <button data-tab="products">商品</button>
+  <button data-tab="discounts">割引</button>
+  <button data-tab="history">履歴</button>
+  <button data-tab="expenses">経費</button>
+  <button data-tab="summary">集計</button>
+  <button data-tab="settings">設定・バックアップ</button>
+</nav>
+
+<main>
+  <!-- 会計 -->
+  <section id="tab-register" class="tab">
+    <div class="register">
+      <div class="panel">
+        <div id="productGrid" class="product-grid"></div>
+        <p id="registerEmpty" class="muted hidden">販売中の商品がありません。「商品」タブで登録してください。</p>
+      </div>
+
+      <div class="panel cart">
+        <div id="dripStatus" class="drip-status"></div>
+        <div class="row" style="justify-content:space-between">
+          <h2 style="margin:0">お会計</h2>
+          <button id="btnClearCart" class="danger">クリア</button>
+        </div>
+        <div id="cartList" class="cart-list"></div>
+        <p id="cartEmpty" class="muted">商品ボタンを押すと、ここに追加されます。</p>
+
+        <div id="discountChips" class="chips"></div>
+        <div class="sum-line"><span>小計</span><span id="cartSubtotal">¥0</span></div>
+        <div id="discountLines"></div>
+        <div class="sum-line total"><span>合計</span><span id="cartTotal">¥0</span></div>
+
+        <div class="received-row">
+          <span>預かり</span>
+          <input id="received" type="number" min="0" step="1" placeholder="未入力＝ちょうど">
+        </div>
+        <div class="quick-cash">
+          <button data-cash="exact">ちょうど</button>
+          <button data-cash="500">¥500</button>
+          <button data-cash="1000">¥1,000</button>
+          <button data-cash="5000">¥5,000</button>
+          <button data-cash="10000">¥10,000</button>
+        </div>
+        <div class="sum-line" style="margin-top:10px">
+          <span class="change-line" id="changeLabel">お釣り</span>
+          <span class="change-line" id="changeAmount">¥0</span>
+        </div>
+
+        <button id="btnConfirm" class="primary confirm-btn" disabled>確定</button>
+
+        <div id="lastSale" class="last-sale hidden"></div>
+        <button id="btnVoidLast" class="danger void-last">直前の会計を取り消す</button>
+        <div class="sum-line muted" style="margin-top:10px; font-size:14px">
+          <span>本日 レジにあるはずの現金</span><span id="registerCash"></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ドリップの待ち状況 -->
+  <section id="tab-drip" class="tab">
+    <div class="panel drip-toolbar">
+      <div class="row">
+        <span>同時に作成できる杯数</span>
+        <button id="capMinus" class="cap-btn" title="減らす">−</button>
+        <strong id="capValue" class="cap-value">3</strong>
+        <button id="capPlus" class="cap-btn" title="増やす">＋</button>
+      </div>
+      <div class="row">
+        <span id="dripDoneToday" class="muted"></span>
+        <button id="btnUndoDone">↶ 直前の完成を戻す</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2 class="drip-heading brewing-h">🔥 作成中 <span id="brewingCount"></span></h2>
+      <div id="brewingSlots" class="brew-slots"></div>
+    </div>
+
+    <div class="panel">
+      <h2 class="drip-heading waiting-h">⏳ 待機中 <span id="waitingCount"></span></h2>
+      <div id="waitingList" class="wait-list"></div>
+      <p id="waitingEmpty" class="muted">待機中の杯はありません。</p>
+    </div>
+  </section>
+
+  <!-- 商品管理 -->
+  <section id="tab-products" class="tab">
+    <div class="panel">
+      <h2 id="productFormTitle">商品を追加</h2>
+      <form id="productForm" class="row" autocomplete="off">
+        <input id="pName" placeholder="商品名（例：ブレンドコーヒー）" required style="flex:2; min-width:200px">
+        <input id="pPrice" type="number" min="0" step="1" placeholder="価格（円）" required style="width:140px">
+        <label title="チェックを外すと、会計を確定してもドリップの待ち列に入りません（クッキーなど）">
+          <input type="checkbox" id="pDrip" checked> ドリップ対象
+        </label>
+        <button type="submit" class="primary" id="pSubmit">追加</button>
+        <button type="button" id="pCancel" class="hidden">キャンセル</button>
+      </form>
+    </div>
+    <div class="panel">
+      <h2>商品一覧</h2>
+      <p class="muted" style="margin-top:-6px">↑↓で会計画面のボタンの並び順を変えられます。「非表示」にした商品は会計画面に出ません。「ドリップ対象」の商品だけが、会計を確定したときにドリップの待ち列に入ります。</p>
+      <table>
+        <thead>
+          <tr>
+            <th style="width:90px">並び順</th>
+            <th>商品名</th>
+            <th class="num">価格</th>
+            <th>ドリップ</th>
+            <th>状態</th>
+            <th class="num">操作</th>
+          </tr>
+        </thead>
+        <tbody id="productList"></tbody>
+      </table>
+      <p id="productEmpty" class="muted">商品がまだ登録されていません。</p>
+    </div>
+  </section>
+
+  <section id="tab-discounts" class="tab">
+    <div class="panel">
+      <h2 id="dFormTitle">割引を追加</h2>
+      <form id="discountForm" autocomplete="off">
+        <div class="form-grid">
+          <label for="dType">種類</label>
+          <div>
+            <select id="dType">
+              <option value="set">セット割（例：コーヒー＋クッキーで¥500）</option>
+              <option value="bulk">まとめ買い割（例：コーヒー2杯で¥700）</option>
+              <option value="total">会計全体から値引き（金額 または ％）</option>
+            </select>
+          </div>
+
+          <label for="dName">表示名</label>
+          <div><input id="dName" placeholder="空欄なら自動でつけます" style="width:100%; max-width:360px"></div>
+
+          <!-- セット割 -->
+          <label class="type-set">セットの商品</label>
+          <div class="type-set">
+            <div id="dSetItems"></div>
+            <button type="button" id="dAddSetItem">＋ 商品を追加</button>
+          </div>
+          <label class="type-set" for="dSetPrice">セット価格（円）</label>
+          <div class="type-set"><input id="dSetPrice" type="number" min="0" step="1" style="width:140px"></div>
+
+          <!-- まとめ買い割 -->
+          <label class="type-bulk" for="dBulkProduct">商品</label>
+          <div class="type-bulk"><select id="dBulkProduct"></select></div>
+          <label class="type-bulk" for="dBulkQty">個数</label>
+          <div class="type-bulk"><input id="dBulkQty" type="number" min="2" step="1" value="2" style="width:100px"> 個で</div>
+          <label class="type-bulk" for="dBulkPrice">価格（円）</label>
+          <div class="type-bulk"><input id="dBulkPrice" type="number" min="0" step="1" style="width:140px"></div>
+
+          <!-- 全体値引き -->
+          <label class="type-total" for="dTotalValue">値引き</label>
+          <div class="type-total row">
+            <input id="dTotalValue" type="number" min="1" step="1" style="width:120px">
+            <select id="dTotalMode">
+              <option value="yen">円引き</option>
+              <option value="pct">％引き</option>
+            </select>
+          </div>
+
+          <label for="dAuto">適用のしかた</label>
+          <div>
+            <label style="color:inherit"><input type="checkbox" id="dAuto"> 会計で自動的に適用する</label>
+            <div class="muted" style="font-size:13px">オフにすると、会計画面の割引ボタンを押したときだけ適用されます。</div>
+          </div>
+        </div>
+        <div class="row" style="margin-top:14px">
+          <button type="submit" class="primary" id="dSubmit">追加</button>
+          <button type="button" id="dCancel" class="hidden">キャンセル</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="panel">
+      <h2>割引一覧</h2>
+      <p class="muted" style="margin-top:-6px">セット割・まとめ買い割は、お客さんがいちばん得になる組み合わせで自動計算します。全体値引きは、その後の金額にかかります。</p>
+      <table>
+        <thead>
+          <tr>
+            <th>表示名</th>
+            <th>内容</th>
+            <th>適用</th>
+            <th>状態</th>
+            <th class="num">操作</th>
+          </tr>
+        </thead>
+        <tbody id="discountList"></tbody>
+      </table>
+      <p id="discountEmpty" class="muted">割引はまだ登録されていません。</p>
+    </div>
+  </section>
+  <section id="tab-history" class="tab">
+    <div class="panel">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">会計履歴</h2>
+        <div class="row">
+          <select id="historyDate"></select>
+          <label><input type="checkbox" id="historyShowVoided" checked> 取り消し済みも表示</label>
+        </div>
+      </div>
+      <p id="historySummary" class="muted"></p>
+      <table>
+        <thead>
+          <tr>
+            <th style="width:60px">No.</th>
+            <th style="width:70px">整理番号</th>
+            <th style="width:120px">日時</th>
+            <th>内容</th>
+            <th class="num">割引</th>
+            <th class="num">合計</th>
+            <th class="num">預かり／お釣り</th>
+            <th>状態</th>
+            <th class="num">操作</th>
+          </tr>
+        </thead>
+        <tbody id="historyList"></tbody>
+      </table>
+      <p id="historyEmpty" class="muted">会計の記録はまだありません。</p>
+    </div>
+  </section>
+  <section id="tab-expenses" class="tab">
+    <div class="panel">
+      <h2 id="expFormTitle">経費を追加</h2>
+      <form id="expenseForm" class="row" autocomplete="off">
+        <input id="expDate" type="date" required style="width:170px">
+        <input id="expLabel" placeholder="内容（例：麺・ソース仕入れ）" required style="flex:2; min-width:220px">
+        <input id="expAmount" type="number" min="1" step="1" placeholder="金額（円）" required style="width:140px">
+        <label title="チェックすると、その日の「レジにあるはずの現金」から差し引きます">
+          <input type="checkbox" id="expFromRegister"> レジの現金から支払った
+        </label>
+        <button type="submit" class="primary" id="expSubmit">追加</button>
+        <button type="button" id="expCancel" class="hidden">キャンセル</button>
+      </form>
+    </div>
+    <div class="panel">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">経費一覧</h2>
+        <strong id="expTotal"></strong>
+      </div>
+      <table style="margin-top:8px">
+        <thead>
+          <tr>
+            <th style="width:160px">日付</th>
+            <th>内容</th>
+            <th class="num">金額</th>
+            <th class="num">操作</th>
+          </tr>
+        </thead>
+        <tbody id="expenseList"></tbody>
+      </table>
+      <p id="expenseEmpty" class="muted">経費はまだ登録されていません。</p>
+    </div>
+  </section>
+  <section id="tab-summary" class="tab">
+    <div class="panel">
+      <div class="row" style="justify-content:space-between; margin-bottom:12px">
+        <h2 style="margin:0">集計</h2>
+        <div class="row">
+          <span class="muted">期間：</span>
+          <select id="summaryDate"></select>
+        </div>
+      </div>
+      <div id="summaryStats" class="stats"></div>
+      <p class="muted" style="font-size:13px; margin-bottom:0">
+        売上（定価）＝割引前の金額　／　売上（実収入）＝売上（定価）−割引　／　利益＝売上（実収入）−経費。取り消した会計は含みません。
+      </p>
+    </div>
+
+    <div class="summary-cols">
+      <div class="panel">
+        <h2>商品別</h2>
+        <table>
+          <thead><tr><th>商品名</th><th class="num">販売数</th><th class="num">売上（定価）</th></tr></thead>
+          <tbody id="summaryProducts"></tbody>
+          <tfoot id="summaryProductsFoot"></tfoot>
+        </table>
+        <p id="summaryProductsEmpty" class="muted">この期間の販売はありません。</p>
+      </div>
+      <div class="panel">
+        <h2>割引別</h2>
+        <table>
+          <thead><tr><th>割引名</th><th class="num">適用回数</th><th class="num">割引額</th></tr></thead>
+          <tbody id="summaryDiscounts"></tbody>
+          <tfoot id="summaryDiscountsFoot"></tfoot>
+        </table>
+        <p id="summaryDiscountsEmpty" class="muted">この期間の割引はありません。</p>
+      </div>
+    </div>
+
+    <div class="panel" id="summaryDailyPanel">
+      <h2>日別</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>日付</th>
+            <th class="num">会計件数</th>
+            <th class="num">売上（定価）</th>
+            <th class="num">割引</th>
+            <th class="num">売上（実収入）</th>
+            <th class="num">経費</th>
+            <th class="num">利益</th>
+          </tr>
+        </thead>
+        <tbody id="summaryDaily"></tbody>
+      </table>
+      <p id="summaryDailyEmpty" class="muted">データがありません。</p>
+    </div>
+  </section>
+  <section id="tab-settings" class="tab">
+    <div class="panel">
+      <div class="row" style="justify-content:space-between; margin-bottom:12px">
+        <h2 style="margin:0">釣り銭・レジ内現金</h2>
+        <div class="row">
+          <span class="muted">日付：</span>
+          <select id="cashDate"></select>
+        </div>
+      </div>
+      <form id="floatForm" class="row" autocomplete="off" style="margin-bottom:14px">
+        <label for="floatInput">開始時の準備金（釣り銭）</label>
+        <input id="floatInput" type="number" min="0" step="1" placeholder="例：20000" style="width:160px">
+        <button type="submit" class="primary">保存</button>
+      </form>
+      <div id="cashStats" class="stats"></div>
+      <div class="row" style="margin-top:14px">
+        <label for="countedInput">実際に数えた現金（レジ締め用・保存されません）</label>
+        <input id="countedInput" type="number" min="0" step="1" style="width:160px">
+        <strong id="cashDiff"></strong>
+      </div>
+      <p class="muted" style="font-size:13px; margin-bottom:0">
+        レジにあるはずの現金 ＝ 準備金 ＋ その日の売上（実収入、取り消しを除く）− その日にレジの現金から払った経費。<br>
+        経費タブで「レジの現金から支払った」にチェックを付けた経費だけが差し引かれます。
+      </p>
+    </div>
+    <div class="panel">
+      <h2>全データのバックアップ（JSON）</h2>
+      <p class="muted" style="margin-top:-6px">すべてのイベントの商品・割引・会計・経費・準備金を1つのファイルに保存します。こまめに書き出して、USBメモリなどにも保存しておくと安心です。</p>
+      <div class="row">
+        <button id="btnExportJson" class="primary">JSONで書き出す</button>
+        <button id="btnImportJson">JSONから復元…</button>
+        <span id="lastBackup" class="muted" style="font-size:13px"></span>
+      </div>
+      <input type="file" id="fileImportJson" accept=".json,application/json" class="hidden">
+    </div>
+
+    <div class="panel">
+      <h2>CSVで書き出す（Excel用）</h2>
+      <div class="row" style="margin-bottom:10px">
+        <span class="muted">対象：</span>
+        <select id="csvScope">
+          <option value="current">今のイベントだけ</option>
+          <option value="all">すべてのイベント</option>
+        </select>
+      </div>
+      <div class="row">
+        <button data-csv="sales">会計一覧</button>
+        <button data-csv="items">売上明細（商品ごと）</button>
+        <button data-csv="expenses">経費</button>
+        <button data-csv="daily">日別集計</button>
+      </div>
+      <p class="muted" style="font-size:13px; margin-bottom:0">CSVは書き出し専用です（CSVからの復元はできません。復元にはJSONを使ってください）。</p>
+    </div>
+
+    <div class="panel">
+      <h2>商品・割引の設定だけを書き出す／読み込む</h2>
+      <p class="muted" style="margin-top:-6px">別のPCで同じ商品・割引を使いたいときに使います。会計や経費は含みません。読み込むと、<strong>今のイベント</strong>の商品・割引が置き換わります。</p>
+      <div class="row">
+        <button id="btnExportSettings" class="primary">設定を書き出す</button>
+        <button id="btnImportSettings">設定を読み込む…</button>
+      </div>
+      <input type="file" id="fileImportSettings" accept=".json,application/json" class="hidden">
+    </div>
+  </section>
+</main>
+
+<!-- 新規イベント作成ダイアログ -->
+<dialog id="eventDialog">
+  <form method="dialog" id="eventForm">
+    <h3>新規イベント</h3>
+    <label for="evName">イベント名</label>
+    <input id="evName" placeholder="例：2027 秋祭り出店" required>
+    <label for="evCopyFrom">商品・割引の設定をコピーする元</label>
+    <select id="evCopyFrom"></select>
+    <div class="actions">
+      <button type="button" id="evCancel">キャンセル</button>
+      <button type="submit" class="primary">作成</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+
+/* =========================================================
+   共通ユーティリティ
+   ========================================================= */
+// product_1（学祭版）の 'gakusai-register-v1' とは別のキーにする
+// （file:// で開くと保存場所を共有するため、同じキーだとデータが混ざる）
+const STORAGE_KEY = 'drip-coffee-register-v1';
+
+const $ = (sel) => document.querySelector(sel);
+
+// 金額を「¥1,200」形式にする
+function yen(n) {
+  const v = Math.round(Number(n) || 0);
+  return (v < 0 ? '-¥' : '¥') + Math.abs(v).toLocaleString('ja-JP');
+}
+
+// ユニークなIDを作る
+function uid(prefix) {
+  return prefix + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+// HTMLに埋め込む文字列をエスケープ（商品名に < などが入っても壊れないように）
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
+// ISO形式の日時 → PCのローカル時刻での日付キー「2026-12-08」
+function dateKey(iso) {
+  const d = new Date(iso);
+  const p = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+
+// 日付キー → 「12/8（火）」
+function dateLabel(key) {
+  const [y, m, d] = key.split('-').map(Number);
+  const w = '日月火水木金土'[new Date(y, m - 1, d).getDay()];
+  return `${y}/${m}/${d}（${w}）`;
+}
+
+// ISO形式の日時 → 「12/8 14:05」
+function timeLabel(iso) {
+  const d = new Date(iso);
+  return (d.getMonth() + 1) + '/' + d.getDate() + ' ' +
+    String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+
+// 画面下に短いメッセージを出す
+let toastTimer = null;
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+}
+
+/* =========================================================
+   データ（localStorage）
+   ========================================================= */
+function newEvent(name) {
+  return {
+    id: uid('ev'),
+    name: name,
+    createdAt: new Date().toISOString(),
+    floats: {},        // 日ごとの釣り銭準備金 { "2026-12-08": 20000 }（ステップ6）
+    products: [],      // { id, name, price, hidden }  ※配列の順番 = 並び順
+    discounts: [],     // ステップ2.5
+    sales: [],         // ステップ2
+    expenses: [],      // ステップ4
+    cups: [],          // ドリップの待ち列（1杯ずつ）
+    dripCapacity: 3    // 同時に作成できる杯数
+  };
+}
+
+// データの形を確認し、足りない項目を補う（壊れていたら null）
+function normalizeData(d) {
+  if (!d || typeof d !== 'object' || !Array.isArray(d.events) || d.events.length === 0) return null;
+  for (const ev of d.events) {
+    if (!ev || typeof ev !== 'object' || !ev.id || typeof ev.name !== 'string') return null;
+    ['products', 'discounts', 'sales', 'expenses'].forEach((k) => {
+      if (!Array.isArray(ev[k])) ev[k] = [];
+    });
+    if (!ev.floats || typeof ev.floats !== 'object') ev.floats = {};
+    if (!Array.isArray(ev.cups)) ev.cups = [];
+    if (!Number.isInteger(ev.dripCapacity) || ev.dripCapacity < 1) ev.dripCapacity = 3;
+  }
+  if (!d.events.some((ev) => ev.id === d.currentEventId)) d.currentEventId = d.events[0].id;
+  d.version = 1;
+  return d;
+}
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const d = normalizeData(JSON.parse(raw));
+      if (d) return d;
+    }
+  } catch (e) {
+    console.error(e);
+    alert('保存データの読み込みに失敗しました。新しいデータで開始します。');
+  }
+  // 初回起動：イベントを1つ作っておく
+  const ev = newEvent(new Date().getFullYear() + ' 出店');
+  return { version: 1, currentEventId: ev.id, events: [ev] };
+}
+
+function save() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch (e) {
+    console.error(e);
+    alert('保存に失敗しました。ブラウザの保存容量やプライベートモードを確認してください。');
+  }
+}
+
+let data = loadData();
+
+function currentEvent() {
+  let ev = data.events.find((e) => e.id === data.currentEventId);
+  if (!ev) {                       // 念のため：見つからなければ先頭を使う
+    ev = data.events[0];
+    data.currentEventId = ev.id;
+  }
+  return ev;
+}
+
+/* =========================================================
+   タブ切り替え
+   ========================================================= */
+function showTab(name) {
+  document.querySelectorAll('.tab').forEach((s) => {
+    s.classList.toggle('hidden', s.id !== 'tab-' + name);
+  });
+  document.querySelectorAll('#tabs button').forEach((b) => {
+    b.classList.toggle('active', b.dataset.tab === name);
+  });
+  if (name === 'register') renderRegister();
+  if (name === 'drip') renderDrip();
+  if (name === 'history') renderHistory();
+  if (name === 'summary') renderSummary();
+  if (name === 'settings') renderCash();
+  if (name === 'discounts') {
+    // 商品タブでの変更（追加・改名・削除）を割引画面に反映する
+    if (!editingDiscountId) resetDiscountForm();
+    renderDiscounts();
+  }
+  try { localStorage.setItem(STORAGE_KEY + '-tab', name); } catch (e) {}
+}
+
+$('#tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-tab]');
+  if (b) showTab(b.dataset.tab);
+});
+
+/* =========================================================
+   イベント（作成・切り替え・名前変更）
+   ========================================================= */
+function renderEventSelect() {
+  const sel = $('#eventSelect');
+  sel.innerHTML = data.events
+    .map((ev) => `<option value="${ev.id}">${esc(ev.name)}</option>`)
+    .join('');
+  sel.value = data.currentEventId;
+}
+
+$('#eventSelect').addEventListener('change', (e) => {
+  data.currentEventId = e.target.value;
+  save();
+  renderAll();
+  toast('「' + currentEvent().name + '」に切り替えました');
+});
+
+$('#btnNewEvent').addEventListener('click', () => {
+  $('#evName').value = '';
+  $('#evCopyFrom').innerHTML =
+    '<option value="">コピーしない（空で始める）</option>' +
+    data.events.map((ev) => `<option value="${ev.id}">${esc(ev.name)}</option>`).join('');
+  $('#evCopyFrom').value = data.currentEventId;   // 初期値：今のイベントからコピー
+  $('#eventDialog').showModal();
+});
+
+$('#evCancel').addEventListener('click', () => $('#eventDialog').close());
+
+$('#eventForm').addEventListener('submit', (e) => {
+  const name = $('#evName').value.trim();
+  if (!name) { e.preventDefault(); return; }
+  if (data.events.some((ev) => ev.name === name)) {
+    e.preventDefault();
+    alert('同じ名前のイベントがすでにあります。');
+    return;
+  }
+  const ev = newEvent(name);
+  const src = data.events.find((x) => x.id === $('#evCopyFrom').value);
+  if (src) {
+    // 商品・割引は新しいIDを振り直してコピーする（割引が参照する商品IDも付け替える）
+    const idMap = {};
+    ev.products = src.products.map((p) => {
+      const np = { ...p, id: uid('p') };
+      idMap[p.id] = np.id;
+      return np;
+    });
+    ev.discounts = JSON.parse(JSON.stringify(src.discounts || [])).map((d) => {
+      d.id = uid('d');
+      if (Array.isArray(d.items)) {
+        d.items.forEach((it) => { if (idMap[it.productId]) it.productId = idMap[it.productId]; });
+      }
+      return d;
+    });
+  }
+  data.events.push(ev);
+  data.currentEventId = ev.id;
+  save();
+  renderAll();
+  toast('イベント「' + name + '」を作成しました');
+});
+
+$('#btnRenameEvent').addEventListener('click', () => {
+  const ev = currentEvent();
+  const name = prompt('新しいイベント名', ev.name);
+  if (name === null) return;
+  const t = name.trim();
+  if (!t) return;
+  if (data.events.some((x) => x.id !== ev.id && x.name === t)) {
+    alert('同じ名前のイベントがすでにあります。');
+    return;
+  }
+  ev.name = t;
+  save();
+  renderEventSelect();
+});
+
+$('#btnDeleteEvent').addEventListener('click', () => {
+  const ev = currentEvent();
+  if (data.events.length <= 1) {
+    alert('イベントが1つしかないため削除できません。\n先に「＋ 新規イベント」で別のイベントを作ってください。');
+    return;
+  }
+  const activeSales = ev.sales.filter((s) => !s.voided);
+  const hasRecords = ev.sales.length > 0 || ev.expenses.length > 0;
+  const info =
+    `イベント「${ev.name}」を削除しますか？\n\n` +
+    `会計：${ev.sales.length}件（売上 ${yen(activeSales.reduce((a, s) => a + s.total, 0))}）\n` +
+    `経費：${ev.expenses.length}件\n` +
+    `商品：${ev.products.length}件／割引：${ev.discounts.length}件\n\n` +
+    '削除すると元に戻せません。必要なら先に「設定・バックアップ」タブで JSON を書き出してください。';
+
+  if (hasRecords) {
+    // 会計・経費の記録があるときは、イベント名の入力を求める
+    const typed = prompt(info + '\n\n削除する場合は、イベント名「' + ev.name + '」を入力してください。');
+    if (typed === null) return;
+    if (typed.trim() !== ev.name) {
+      alert('イベント名が一致しないため、削除しませんでした。');
+      return;
+    }
+  } else if (!confirm(info)) {
+    return;
+  }
+
+  const name = ev.name;
+  data.events = data.events.filter((x) => x.id !== ev.id);
+  // 残ったイベントのうち、いちばん新しく作ったものに切り替える
+  const next = data.events.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
+  data.currentEventId = next.id;
+  save();
+  renderAll();
+  toast('イベント「' + name + '」を削除しました（「' + next.name + '」に切り替えました）');
+});
+
+/* =========================================================
+   ステップ1：商品管理
+   ========================================================= */
+let editingProductId = null;   // 編集中の商品ID（null なら新規追加モード）
+
+// ドリップ対象の商品か（項目がない古いデータは「対象」とみなす）
+function isDrip(p) { return p.drip !== false; }
+
+function renderProducts() {
+  const ev = currentEvent();
+  const list = ev.products;
+  $('#productEmpty').classList.toggle('hidden', list.length > 0);
+  $('#productList').innerHTML = list.map((p, i) => `
+    <tr class="${p.hidden ? 'is-hidden' : ''}">
+      <td>
+        <button data-act="up" data-id="${p.id}" ${i === 0 ? 'disabled' : ''} title="上へ">↑</button>
+        <button data-act="down" data-id="${p.id}" ${i === list.length - 1 ? 'disabled' : ''} title="下へ">↓</button>
+      </td>
+      <td>${esc(p.name)}</td>
+      <td class="num">${yen(p.price)}</td>
+      <td>${isDrip(p) ? '<span class="badge drip">☕ 対象</span>' : '<span class="muted">対象外</span>'}</td>
+      <td>${p.hidden
+        ? '<span class="badge">非表示</span>'
+        : '<span class="badge on">販売中</span>'}</td>
+      <td>
+        <div class="ops">
+          <button data-act="toggle" data-id="${p.id}">${p.hidden ? '販売再開' : '非表示にする'}</button>
+          <button data-act="edit" data-id="${p.id}">編集</button>
+          <button data-act="delete" data-id="${p.id}" class="danger">削除</button>
+        </div>
+      </td>
+    </tr>`).join('');
+}
+
+function resetProductForm() {
+  editingProductId = null;
+  $('#productForm').reset();
+  $('#productFormTitle').textContent = '商品を追加';
+  $('#pSubmit').textContent = '追加';
+  $('#pCancel').classList.add('hidden');
+}
+
+$('#productForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = $('#pName').value.trim();
+  const price = Number($('#pPrice').value);
+  const drip = $('#pDrip').checked;
+  if (!name) { alert('商品名を入力してください。'); return; }
+  if (!Number.isInteger(price) || price < 0) {
+    alert('価格は0以上の整数で入力してください。');
+    return;
+  }
+  const ev = currentEvent();
+  if (ev.products.some((p) => p.name === name && p.id !== editingProductId)) {
+    if (!confirm('「' + name + '」という商品はすでにあります。このまま登録しますか？')) return;
+  }
+  if (editingProductId) {
+    const p = ev.products.find((x) => x.id === editingProductId);
+    if (p) { p.name = name; p.price = price; p.drip = drip; }
+    toast('「' + name + '」を更新しました');
+  } else {
+    ev.products.push({ id: uid('p'), name, price, hidden: false, drip });
+    toast('「' + name + '」を追加しました');
+  }
+  save();
+  resetProductForm();
+  renderProducts();
+  $('#pName').focus();
+});
+
+$('#pCancel').addEventListener('click', resetProductForm);
+
+$('#productList').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  const ev = currentEvent();
+  const idx = ev.products.findIndex((p) => p.id === b.dataset.id);
+  if (idx < 0) return;
+  const p = ev.products[idx];
+
+  switch (b.dataset.act) {
+    case 'up':
+      if (idx > 0) [ev.products[idx - 1], ev.products[idx]] = [ev.products[idx], ev.products[idx - 1]];
+      break;
+    case 'down':
+      if (idx < ev.products.length - 1) [ev.products[idx + 1], ev.products[idx]] = [ev.products[idx], ev.products[idx + 1]];
+      break;
+    case 'toggle':
+      p.hidden = !p.hidden;
+      toast(p.hidden ? '「' + p.name + '」を非表示にしました' : '「' + p.name + '」の販売を再開しました');
+      break;
+    case 'edit':
+      editingProductId = p.id;
+      $('#pName').value = p.name;
+      $('#pPrice').value = p.price;
+      $('#pDrip').checked = isDrip(p);
+      $('#productFormTitle').textContent = '商品を編集';
+      $('#pSubmit').textContent = '更新';
+      $('#pCancel').classList.remove('hidden');
+      $('#pName').focus();
+      return;   // データは変わらないので保存不要
+    case 'delete': {
+      const used = ev.discounts.filter((d) => (d.items || []).some((it) => it.productId === p.id));
+      let msg = '「' + p.name + '」を削除しますか？\n（過去の売上記録は残ります。一時的に止めたいだけなら「非表示」を使ってください）';
+      if (used.length) msg += '\n\n※ この商品を使っている割引（' + used.map((d) => d.name).join('、') + '）は使えなくなります。';
+      if (!confirm(msg)) return;
+    }
+      ev.products.splice(idx, 1);
+      if (editingProductId === p.id) resetProductForm();
+      toast('「' + p.name + '」を削除しました');
+      break;
+  }
+  save();
+  renderProducts();
+});
+
+/* =========================================================
+   ステップ2：会計
+   ========================================================= */
+// カート（まだ確定していない会計）。画面上だけで持ち、保存はしない
+// { productId: 個数 } を、追加した順番を保つため配列で持つ
+let cart = [];   // [{ productId, qty }]
+
+// カートの中身を、現在の商品情報（名前・単価）と合わせて計算する
+function cartLines() {
+  const ev = currentEvent();
+  return cart
+    .map((c) => {
+      const p = ev.products.find((x) => x.id === c.productId);
+      return p ? { productId: p.id, name: p.name, price: p.price, qty: c.qty, amount: p.price * c.qty } : null;
+    })
+    .filter(Boolean);
+}
+
+// この会計だけの割引ON/OFF（{ 割引ID: true/false }）。未指定なら割引の「自動」設定に従う
+let discountOverride = {};
+
+function isDiscountActive(d) {
+  if (!d.enabled) return false;
+  return (d.id in discountOverride) ? discountOverride[d.id] : !!d.auto;
+}
+
+// 合計を計算する（割引を含む）
+function calcCart() {
+  const ev = currentEvent();
+  const lines = cartLines();
+  const subtotal = lines.reduce((s, l) => s + l.amount, 0);
+  const discounts = [];
+
+  // --- セット割・まとめ買い割 ---
+  const qty = {};
+  lines.forEach((l) => { qty[l.productId] = l.qty; });
+  const itemDiscs = [];
+  ev.discounts.forEach((d) => {
+    if ((d.type !== 'set' && d.type !== 'bulk') || !isDiscountActive(d)) return;
+    const normal = discountNormalPrice(d, ev);
+    if (normal === null) return;              // 削除された商品を含む割引は使わない
+    const saving = normal - d.price;
+    if (saving > 0) itemDiscs.push({ d, saving });
+  });
+  const counts = bestDiscountCombo(itemDiscs, qty);
+  itemDiscs.forEach((x, i) => {
+    if (counts[i] > 0) {
+      discounts.push({
+        discountId: x.d.id, name: x.d.name, type: x.d.type,
+        count: counts[i], amount: x.saving * counts[i]
+      });
+    }
+  });
+
+  // --- 会計全体からの値引き（セット割などを引いた後の金額にかける） ---
+  let remaining = subtotal - discounts.reduce((s, x) => s + x.amount, 0);
+  ev.discounts.forEach((d) => {
+    if (d.type !== 'total' || !isDiscountActive(d) || remaining <= 0) return;
+    const amt = d.mode === 'pct'
+      ? Math.floor(remaining * d.value / 100)    // 1円未満は切り捨て（お客さんが払う額は切り上げ）
+      : Math.min(d.value, remaining);
+    if (amt > 0) {
+      discounts.push({ discountId: d.id, name: d.name, type: 'total', count: 1, amount: amt });
+      remaining -= amt;
+    }
+  });
+
+  const discountTotal = subtotal - remaining;
+  return { lines, subtotal, discounts, discountTotal, total: remaining };
+}
+
+// セット割／まとめ買い割の「通常なら」の価格（商品が削除されていたら null）
+function discountNormalPrice(d, ev) {
+  let sum = 0;
+  for (const it of d.items || []) {
+    const p = ev.products.find((x) => x.id === it.productId);
+    if (!p) return null;
+    sum += p.price * it.qty;
+  }
+  return sum;
+}
+
+// 割引額の合計が最大になるよう、各割引を何回使うかを決める
+// （同じ商品を2つの割引で重複して使わない。カートの数は小さいので全探索＋メモ化で十分）
+function bestDiscountCombo(itemDiscs, qty) {
+  const pids = Object.keys(qty);
+  const memo = new Map();
+
+  function rec(i, rest) {
+    if (i === itemDiscs.length) return { value: 0, counts: [] };
+    const key = i + '|' + rest.join(',');
+    if (memo.has(key)) return memo.get(key);
+
+    const { d, saving } = itemDiscs[i];
+    // この割引を最大何回使えるか
+    let max = Infinity;
+    for (const it of d.items) {
+      const idx = pids.indexOf(it.productId);
+      max = Math.min(max, idx < 0 ? 0 : Math.floor(rest[idx] / it.qty));
+    }
+    let best = null;
+    for (let k = max; k >= 0; k--) {
+      const next = rest.slice();
+      for (const it of d.items) {
+        const idx = pids.indexOf(it.productId);
+        if (idx >= 0) next[idx] -= it.qty * k;
+      }
+      const r = rec(i + 1, next);
+      const v = r.value + saving * k;
+      if (!best || v > best.value) best = { value: v, counts: [k, ...r.counts] };
+    }
+    memo.set(key, best);
+    return best;
+  }
+
+  return rec(0, pids.map((id) => qty[id])).counts;
+}
+
+// 預かり金額（未入力なら null）
+function receivedValue() {
+  const v = $('#received').value.trim();
+  if (v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.floor(n) : NaN;
+}
+
+function addToCart(productId, n) {
+  const c = cart.find((x) => x.productId === productId);
+  if (c) {
+    c.qty += n;
+    if (c.qty <= 0) cart = cart.filter((x) => x !== c);
+  } else if (n > 0) {
+    cart.push({ productId, qty: n });
+  }
+  $('#lastSale').classList.add('hidden');   // 次の会計が始まったら前回の結果を消す
+  renderRegister();
+}
+
+function setCartQty(productId, qty) {
+  if (!Number.isInteger(qty) || qty <= 0) {
+    cart = cart.filter((x) => x.productId !== productId);
+  } else {
+    const c = cart.find((x) => x.productId === productId);
+    if (c) c.qty = qty;
+  }
+  renderRegister();
+}
+
+function renderRegister() {
+  const ev = currentEvent();
+
+  // 削除された商品がカートに残っていたら外す
+  cart = cart.filter((c) => ev.products.some((p) => p.id === c.productId));
+
+  // 商品ボタン（非表示の商品は出さない）
+  const visible = ev.products.filter((p) => !p.hidden);
+  $('#registerEmpty').classList.toggle('hidden', visible.length > 0);
+  $('#productGrid').innerHTML = visible.map((p) => {
+    const c = cart.find((x) => x.productId === p.id);
+    return `
+      <button class="product-btn" data-id="${p.id}">
+        ${c ? `<span class="count">${c.qty}</span>` : ''}
+        <span class="name">${esc(p.name)}</span>
+        <span class="price">${yen(p.price)}</span>
+      </button>`;
+  }).join('');
+
+  // カート
+  const r = calcCart();
+  $('#cartEmpty').classList.toggle('hidden', r.lines.length > 0);
+  $('#cartList').innerHTML = r.lines.map((l) => `
+    <div class="cart-item">
+      <div>
+        <div class="nm">${esc(l.name)}</div>
+        <div class="sub">${yen(l.price)} × ${l.qty}</div>
+      </div>
+      <div class="qty">
+        <button data-act="minus" data-id="${l.productId}">−</button>
+        <input type="number" min="0" step="1" value="${l.qty}" data-id="${l.productId}">
+        <button data-act="plus" data-id="${l.productId}">＋</button>
+      </div>
+      <div class="amt">${yen(l.amount)}</div>
+    </div>`).join('');
+
+  // 割引ボタン（有効な割引だけ。押すとこの会計だけON/OFF）
+  const enabledDiscs = ev.discounts.filter((d) => d.enabled);
+  $('#discountChips').innerHTML = enabledDiscs.length
+    ? '<span class="muted" style="font-size:13px; align-self:center">割引：</span>' +
+      enabledDiscs.map((d) => `
+        <button class="chip ${isDiscountActive(d) ? 'on' : ''}" data-id="${d.id}"
+          title="${d.auto ? '自動適用' : '手動適用'}（押すとこの会計だけ切り替え）">
+          ${isDiscountActive(d) ? '✓ ' : ''}${esc(d.name)}
+        </button>`).join('')
+    : '';
+
+  $('#discountLines').innerHTML = r.discounts.map((x) => `
+    <div class="sum-line discount">
+      <span>${esc(x.name)}${x.count > 1 ? ' ×' + x.count : ''}</span>
+      <span>${yen(-x.amount)}</span>
+    </div>`).join('');
+
+  $('#cartSubtotal').textContent = yen(r.subtotal);
+  $('#cartTotal').textContent = yen(r.total);
+  $('#registerCash').textContent = yen(cashInfo(ev, todayKey()).expected);
+  const q = cupQueue(ev);
+  const cap = dripCapacity(ev);
+  // 枠が埋まっていて待ちがあるときは目立つ色にする
+  $('#dripStatus').classList.toggle('busy', q.waiting.length > 0);
+  $('#dripStatus').innerHTML = `
+    <div>☕ 作成中 <strong>${q.brewing.length}</strong>/${cap}杯 ／ 待機中 <strong>${q.waiting.length}</strong>杯</div>
+    <div class="drip-status-sub">${
+      q.waiting.length > 0
+        ? `今注文すると、前に ${q.waiting.length}杯 待ちがあります`
+        : q.brewing.length < cap ? `今注文すると、すぐ作成に入れます（空き ${cap - q.brewing.length}枠）` : '枠はすべて作成中です'
+    }　<span class="drip-link">ドリップ画面へ ›</span></div>`;
+  updateChange();
+}
+
+$('#discountChips').addEventListener('click', (e) => {
+  const b = e.target.closest('.chip');
+  if (!b) return;
+  const d = currentEvent().discounts.find((x) => x.id === b.dataset.id);
+  if (!d) return;
+  discountOverride[d.id] = !isDiscountActive(d);
+  renderRegister();
+});
+
+// 預かり金額からお釣りを表示し、確定ボタンを押せるか判定する
+function updateChange() {
+  const r = calcCart();
+  const rec = receivedValue();
+  const label = $('#changeLabel');
+  const amount = $('#changeAmount');
+  let ok = r.lines.length > 0;
+
+  if (rec === null) {
+    label.textContent = 'お釣り';
+    amount.textContent = yen(0);
+    label.classList.remove('short');
+    amount.classList.remove('short');
+  } else if (Number.isNaN(rec) || rec < r.total) {
+    label.textContent = '不足';
+    amount.textContent = Number.isNaN(rec) ? '—' : yen(r.total - rec);
+    label.classList.add('short');
+    amount.classList.add('short');
+    ok = false;
+  } else {
+    label.textContent = 'お釣り';
+    amount.textContent = yen(rec - r.total);
+    label.classList.remove('short');
+    amount.classList.remove('short');
+  }
+  $('#btnConfirm').disabled = !ok;
+}
+
+function confirmSale() {
+  const r = calcCart();
+  if (r.lines.length === 0) return;
+  let rec = receivedValue();
+  if (rec === null) rec = r.total;                 // 未入力 = ちょうど
+  if (Number.isNaN(rec) || rec < r.total) return;
+
+  const ev = currentEvent();
+  const at = new Date().toISOString();
+  const sale = {
+    id: uid('s'),
+    at,
+    orderNo: nextOrderNo(ev, dateKey(at)),   // 整理番号（1日ごとに1から）
+    // 確定時点の商品名・単価を記録する（あとで商品を変更しても過去の売上は変わらない）
+    items: r.lines.map((l) => ({ productId: l.productId, name: l.name, price: l.price, qty: l.qty })),
+    subtotal: r.subtotal,
+    discounts: r.discounts,
+    discountTotal: r.discountTotal,
+    total: r.total,
+    received: rec,
+    change: rec - r.total,
+    voided: false
+  };
+  ev.sales.push(sale);
+  const cupCount = addCupsForSale(ev, sale);
+  save();
+
+  cart = [];
+  discountOverride = {};
+  $('#received').value = '';
+  renderRegister();
+
+  const box = $('#lastSale');
+  box.innerHTML = `
+    <div class="order-no-label">整理番号</div>
+    <div class="order-no">${sale.orderNo}</div>
+    ${sale.discountTotal > 0 ? `<div>割引 ${yen(-sale.discountTotal)}</div>` : ''}
+    <div>合計 ${yen(sale.total)} ／ 預かり ${yen(sale.received)}</div>
+    <div class="big">お釣り ${yen(sale.change)}</div>
+    <div class="muted">${cupCount > 0 ? `☕ ${cupCount}杯をドリップの待ち列に追加しました` : 'ドリップ対象の商品はありません'}</div>`;
+  box.classList.remove('hidden');
+}
+
+/* =========================================================
+   ドリップの待ち列（データ）
+   ========================================================= */
+// その日の次の整理番号
+function nextOrderNo(ev, day) {
+  const nos = ev.sales.filter((s) => s.orderNo && dateKey(s.at) === day).map((s) => s.orderNo);
+  return nos.length ? Math.max(...nos) + 1 : 1;
+}
+
+// 会計のうちドリップ対象の商品を、1杯ずつ待ち列に入れる。入れた杯数を返す
+function addCupsForSale(ev, sale) {
+  if (!Array.isArray(ev.cups)) ev.cups = [];
+  let n = 0;
+  sale.items.forEach((it) => {
+    const p = ev.products.find((x) => x.id === it.productId);
+    if (!p || !isDrip(p)) return;
+    for (let i = 0; i < it.qty; i++) {
+      ev.cups.push({
+        id: uid('c'),
+        saleId: sale.id,
+        orderNo: sale.orderNo,
+        productId: it.productId,
+        name: it.name,
+        at: sale.at,
+        doneAt: null          // 完成した日時（null なら待ち列にいる）
+      });
+      n++;
+    }
+  });
+  return n;
+}
+
+// 待ち列：完成していない、かつ会計が取り消されていない杯（古い順）
+function pendingCups(ev) {
+  const voided = new Set(ev.sales.filter((s) => s.voided).map((s) => s.id));
+  return (ev.cups || []).filter((c) => !c.doneAt && !voided.has(c.saleId));
+}
+
+// 同時に作成できる杯数
+function dripCapacity(ev) {
+  const n = Number(ev.dripCapacity);
+  return Number.isInteger(n) && n >= 1 ? n : 3;
+}
+
+// 待ち列を「作成中」と「待機中」に分ける（古い順に、同時に作成できる杯数までが作成中）
+function cupQueue(ev) {
+  const list = pendingCups(ev);
+  const cap = dripCapacity(ev);
+  return { brewing: list.slice(0, cap), waiting: list.slice(cap) };
+}
+
+/* =========================================================
+   ドリップタブ（画面）
+   ========================================================= */
+const MAX_CAPACITY = 20;
+
+// 同じ整理番号の杯が複数あるとき「2杯中1杯目」のように表示するための情報
+function cupIndexInOrder(ev, cup) {
+  const same = (ev.cups || []).filter((c) => c.saleId === cup.saleId);
+  return { index: same.indexOf(cup) + 1, total: same.length };
+}
+
+function renderDrip() {
+  const ev = currentEvent();
+  const cap = dripCapacity(ev);
+  const q = cupQueue(ev);
+
+  $('#capValue').textContent = cap;
+  $('#capMinus').disabled = cap <= 1;
+  $('#capPlus').disabled = cap >= MAX_CAPACITY;
+  $('#brewingCount').textContent = `${q.brewing.length} / ${cap}杯`;
+  $('#waitingCount').textContent = `${q.waiting.length}杯`;
+
+  const today = todayKey();
+  const doneToday = (ev.cups || []).filter((c) => c.doneAt && dateKey(c.doneAt) === today).length;
+  $('#dripDoneToday').textContent = `本日の完成 ${doneToday}杯`;
+  $('#btnUndoDone').disabled = !lastDoneCup(ev);
+
+  // 作成中の枠（空いている枠は「空き」）
+  const slots = [];
+  for (let i = 0; i < cap; i++) {
+    const c = q.brewing[i];
+    if (!c) { slots.push('<div class="brew-empty">空き</div>'); continue; }
+    const o = cupIndexInOrder(ev, c);
+    slots.push(`
+      <div class="brew-card">
+        <div class="state">作成中</div>
+        <div class="no"><small>No.</small>${c.orderNo}</div>
+        <div class="pname">${esc(c.name)}</div>
+        <div class="muted" style="font-size:13px">${o.total > 1 ? `${o.total}杯中 ${o.index}杯目` : '&nbsp;'}</div>
+        <button class="done-btn" data-id="${c.id}">✓ 完成</button>
+      </div>`);
+  }
+  $('#brewingSlots').innerHTML = slots.join('');
+
+  // 待機中（次に作成する順）
+  $('#waitingEmpty').classList.toggle('hidden', q.waiting.length > 0);
+  $('#waitingList').innerHTML = q.waiting.map((c, i) => `
+    <div class="wait-card">
+      <span class="pos">${i + 1}番目</span>
+      <div class="no"><small>No.</small>${c.orderNo}</div>
+      <div class="pname">${esc(c.name)}</div>
+    </div>`).join('');
+}
+
+// 直前に完成にした杯（取り消された会計の杯は除く）
+function lastDoneCup(ev) {
+  const voided = new Set(ev.sales.filter((s) => s.voided).map((s) => s.id));
+  let last = null;
+  (ev.cups || []).forEach((c) => {
+    if (c.doneAt && !voided.has(c.saleId) && (!last || c.doneAt > last.doneAt)) last = c;
+  });
+  return last;
+}
+
+$('#brewingSlots').addEventListener('click', (e) => {
+  const b = e.target.closest('.done-btn');
+  if (!b) return;
+  const ev = currentEvent();
+  const c = (ev.cups || []).find((x) => x.id === b.dataset.id);
+  if (!c || c.doneAt) return;
+  c.doneAt = new Date().toISOString();
+  save();
+  renderDrip();
+  toast(`No.${c.orderNo} ${c.name} が完成しました`);
+});
+
+$('#btnUndoDone').addEventListener('click', () => {
+  const ev = currentEvent();
+  const c = lastDoneCup(ev);
+  if (!c) return;
+  if (!confirm(`直前の完成を取り消して、作成中に戻しますか？\n\nNo.${c.orderNo}　${c.name}（${timeLabel(c.doneAt)} に完成）`)) return;
+  c.doneAt = null;
+  save();
+  renderDrip();
+  toast(`No.${c.orderNo} ${c.name} を作成中に戻しました`);
+});
+
+function changeCapacity(delta) {
+  const ev = currentEvent();
+  const n = Math.min(MAX_CAPACITY, Math.max(1, dripCapacity(ev) + delta));
+  if (n === dripCapacity(ev)) return;
+  ev.dripCapacity = n;
+  save();
+  renderDrip();
+  toast(`同時に作成できる杯数を ${n}杯 にしました`);
+}
+// 会計タブの待ち状況を押すと、ドリップタブを開く
+$('#dripStatus').addEventListener('click', () => showTab('drip'));
+
+$('#capMinus').addEventListener('click', () => changeCapacity(-1));
+$('#capPlus').addEventListener('click', () => changeCapacity(1));
+
+// 商品ボタン：押すたびに1個追加
+$('#productGrid').addEventListener('click', (e) => {
+  const b = e.target.closest('.product-btn');
+  if (b) addToCart(b.dataset.id, 1);
+});
+
+// カートの −／＋
+$('#cartList').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  addToCart(b.dataset.id, b.dataset.act === 'plus' ? 1 : -1);
+});
+
+// カートの個数を直接入力
+$('#cartList').addEventListener('change', (e) => {
+  if (e.target.matches('input[data-id]')) {
+    setCartQty(e.target.dataset.id, Number(e.target.value));
+  }
+});
+
+$('#btnClearCart').addEventListener('click', () => {
+  if (cart.length === 0) return;
+  if (!confirm('お会計の内容をすべてクリアしますか？')) return;
+  cart = [];
+  discountOverride = {};
+  $('#received').value = '';
+  renderRegister();
+});
+
+$('#received').addEventListener('input', updateChange);
+$('#received').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !$('#btnConfirm').disabled) confirmSale();
+});
+
+// 預かり金額のクイックボタン
+document.querySelector('.quick-cash').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-cash]');
+  if (!b) return;
+  $('#received').value = b.dataset.cash === 'exact' ? calcCart().total : b.dataset.cash;
+  updateChange();
+});
+
+$('#btnConfirm').addEventListener('click', confirmSale);
+
+/* =========================================================
+   ステップ2.5：割引設定
+   ========================================================= */
+let editingDiscountId = null;
+
+const DISCOUNT_TYPE_LABEL = { set: 'セット割', bulk: 'まとめ買い割', total: '全体値引き' };
+
+function productOptions(selectedId) {
+  return currentEvent().products.map((p) =>
+    `<option value="${p.id}" ${p.id === selectedId ? 'selected' : ''}>${esc(p.name)}（${yen(p.price)}）${p.hidden ? '［非表示］' : ''}</option>`
+  ).join('');
+}
+
+function productName(id) {
+  const p = currentEvent().products.find((x) => x.id === id);
+  return p ? p.name : null;
+}
+
+// 割引の内容を文章にする
+function describeDiscount(d) {
+  const ev = currentEvent();
+  if (d.type === 'total') {
+    return d.mode === 'pct' ? `会計から ${d.value}% 引き` : `会計から ${yen(d.value)} 引き`;
+  }
+  const parts = d.items.map((it) => {
+    const n = productName(it.productId);
+    return (n ? esc(n) : '<span class="warn-text">（削除された商品）</span>') + (it.qty > 1 ? ' ×' + it.qty : '');
+  });
+  const normal = discountNormalPrice(d, ev);
+  let text = parts.join(' ＋ ') + ' で ' + yen(d.price);
+  if (normal === null) text += '<div class="warn-text">商品が削除されているため使えません</div>';
+  else if (normal <= d.price) text += `<div class="warn-text">通常価格（${yen(normal)}）より安くないため適用されません</div>`;
+  else text += `<span class="muted">（通常 ${yen(normal)}、${yen(normal - d.price)} お得）</span>`;
+  return text;
+}
+
+function renderDiscounts() {
+  const list = currentEvent().discounts;
+  $('#discountEmpty').classList.toggle('hidden', list.length > 0);
+  $('#discountList').innerHTML = list.map((d) => `
+    <tr class="${d.enabled ? '' : 'is-hidden'}">
+      <td><strong>${esc(d.name)}</strong><div class="muted" style="font-size:13px">${DISCOUNT_TYPE_LABEL[d.type]}</div></td>
+      <td>${describeDiscount(d)}</td>
+      <td>${d.auto ? '自動' : '手動'}</td>
+      <td>${d.enabled ? '<span class="badge on">有効</span>' : '<span class="badge">無効</span>'}</td>
+      <td>
+        <div class="ops">
+          <button data-act="toggle" data-id="${d.id}">${d.enabled ? '無効にする' : '有効にする'}</button>
+          <button data-act="edit" data-id="${d.id}">編集</button>
+          <button data-act="delete" data-id="${d.id}" class="danger">削除</button>
+        </div>
+      </td>
+    </tr>`).join('');
+}
+
+// 種類に応じて入力欄を切り替える
+function updateDiscountFormType() {
+  const t = $('#dType').value;
+  ['set', 'bulk', 'total'].forEach((x) => {
+    document.querySelectorAll('.type-' + x).forEach((el) => el.classList.toggle('hidden', x !== t));
+  });
+}
+
+function addSetItemRow(productId, qty) {
+  const div = document.createElement('div');
+  div.className = 'set-item';
+  div.innerHTML = `
+    <select>${productOptions(productId)}</select>
+    <span>×</span>
+    <input type="number" min="1" step="1" value="${qty || 1}">
+    <span>個</span>
+    <button type="button" class="danger" data-act="remove">✕</button>`;
+  $('#dSetItems').appendChild(div);
+}
+
+function resetDiscountForm() {
+  editingDiscountId = null;
+  $('#discountForm').reset();
+  $('#dFormTitle').textContent = '割引を追加';
+  $('#dSubmit').textContent = '追加';
+  $('#dCancel').classList.add('hidden');
+  $('#dType').disabled = false;
+  $('#dSetItems').innerHTML = '';
+  const ps = currentEvent().products;
+  addSetItemRow(ps[0] && ps[0].id, 1);
+  addSetItemRow(ps[1] && ps[1].id, 1);
+  $('#dBulkProduct').innerHTML = productOptions();
+  $('#dBulkQty').value = 2;
+  $('#dAuto').checked = true;
+  updateDiscountFormType();
+}
+
+$('#dType').addEventListener('change', () => {
+  updateDiscountFormType();
+  if (!editingDiscountId) $('#dAuto').checked = $('#dType').value !== 'total';  // 全体値引きは手動が基本
+});
+
+$('#dAddSetItem').addEventListener('click', () => addSetItemRow(null, 1));
+
+$('#dSetItems').addEventListener('click', (e) => {
+  if (e.target.matches('button[data-act="remove"]')) e.target.closest('.set-item').remove();
+});
+
+$('#dCancel').addEventListener('click', resetDiscountForm);
+
+function isNonNegInt(n) { return Number.isInteger(n) && n >= 0; }
+
+$('#discountForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const ev = currentEvent();
+  const type = $('#dType').value;
+  const d = { type, enabled: true, auto: $('#dAuto').checked };
+  let autoName = '';
+
+  if (type === 'set') {
+    // 同じ商品が複数行あればまとめる
+    const merged = {};
+    document.querySelectorAll('#dSetItems .set-item').forEach((row) => {
+      const pid = row.querySelector('select').value;
+      const q = Number(row.querySelector('input').value);
+      if (pid && Number.isInteger(q) && q > 0) merged[pid] = (merged[pid] || 0) + q;
+    });
+    d.items = Object.keys(merged).map((pid) => ({ productId: pid, qty: merged[pid] }));
+    const totalQty = d.items.reduce((s, it) => s + it.qty, 0);
+    if (d.items.length === 0 || totalQty < 2) { alert('セットの商品を合計2個以上指定してください。'); return; }
+    d.price = Number($('#dSetPrice').value);
+    if ($('#dSetPrice').value === '' || !isNonNegInt(d.price)) { alert('セット価格を0以上の整数で入力してください。'); return; }
+    autoName = d.items.map((it) => productName(it.productId) + (it.qty > 1 ? '×' + it.qty : '')).join('＋') + ' セット';
+  } else if (type === 'bulk') {
+    const pid = $('#dBulkProduct').value;
+    const q = Number($('#dBulkQty').value);
+    if (!pid) { alert('商品を選んでください。'); return; }
+    if (!Number.isInteger(q) || q < 2) { alert('個数は2以上の整数で入力してください。'); return; }
+    d.items = [{ productId: pid, qty: q }];
+    d.price = Number($('#dBulkPrice').value);
+    if ($('#dBulkPrice').value === '' || !isNonNegInt(d.price)) { alert('価格を0以上の整数で入力してください。'); return; }
+    autoName = productName(pid) + ' ' + q + '個割';
+  } else {
+    d.mode = $('#dTotalMode').value;
+    d.value = Number($('#dTotalValue').value);
+    if (!Number.isInteger(d.value) || d.value <= 0) { alert('値引きは1以上の整数で入力してください。'); return; }
+    if (d.mode === 'pct' && d.value > 100) { alert('％は100以下で入力してください。'); return; }
+    autoName = d.mode === 'pct' ? d.value + '%引き' : yen(d.value) + '引き';
+  }
+
+  // セット割・まとめ買い割が通常価格より安くない場合は確認
+  if (type !== 'total') {
+    const normal = discountNormalPrice(d, ev);
+    if (normal !== null && d.price >= normal) {
+      if (!confirm(`通常価格（${yen(normal)}）より安くないため、この割引は適用されません。このまま登録しますか？`)) return;
+    }
+  }
+
+  d.name = $('#dName').value.trim() || autoName;
+
+  if (editingDiscountId) {
+    const old = ev.discounts.find((x) => x.id === editingDiscountId);
+    if (old) {
+      d.id = old.id;
+      d.enabled = old.enabled;
+      ev.discounts[ev.discounts.indexOf(old)] = d;
+    }
+    toast('「' + d.name + '」を更新しました');
+  } else {
+    d.id = uid('d');
+    ev.discounts.push(d);
+    toast('「' + d.name + '」を追加しました');
+  }
+  save();
+  resetDiscountForm();
+  renderDiscounts();
+});
+
+$('#discountList').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  const ev = currentEvent();
+  const idx = ev.discounts.findIndex((d) => d.id === b.dataset.id);
+  if (idx < 0) return;
+  const d = ev.discounts[idx];
+
+  switch (b.dataset.act) {
+    case 'toggle':
+      d.enabled = !d.enabled;
+      toast('「' + d.name + '」を' + (d.enabled ? '有効' : '無効') + 'にしました');
+      break;
+    case 'edit':
+      resetDiscountForm();
+      editingDiscountId = d.id;
+      $('#dFormTitle').textContent = '割引を編集';
+      $('#dSubmit').textContent = '更新';
+      $('#dCancel').classList.remove('hidden');
+      $('#dType').value = d.type;
+      $('#dType').disabled = true;           // 種類は変更しない（変えたいときは作り直す）
+      $('#dName').value = d.name;
+      $('#dAuto').checked = !!d.auto;
+      if (d.type === 'set') {
+        $('#dSetItems').innerHTML = '';
+        d.items.forEach((it) => addSetItemRow(it.productId, it.qty));
+        $('#dSetPrice').value = d.price;
+      } else if (d.type === 'bulk') {
+        $('#dBulkProduct').innerHTML = productOptions(d.items[0].productId);
+        $('#dBulkQty').value = d.items[0].qty;
+        $('#dBulkPrice').value = d.price;
+      } else {
+        $('#dTotalMode').value = d.mode;
+        $('#dTotalValue').value = d.value;
+      }
+      updateDiscountFormType();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    case 'delete':
+      if (!confirm('割引「' + d.name + '」を削除しますか？\n（過去の売上記録の割引額は残ります）')) return;
+      ev.discounts.splice(idx, 1);
+      if (editingDiscountId === d.id) resetDiscountForm();
+      toast('「' + d.name + '」を削除しました');
+      break;
+  }
+  save();
+  renderDiscounts();
+});
+
+/* =========================================================
+   ステップ3：取り消し・履歴
+   ========================================================= */
+// 会計の番号（そのイベントでの通し番号。記録は削除しないので番号は変わらない）
+function saleNo(sale) {
+  return currentEvent().sales.indexOf(sale) + 1;
+}
+
+function saleItemsText(sale) {
+  return sale.items.map((it) => esc(it.name) + ' ×' + it.qty).join('、');
+}
+
+// 取り消しの確認メッセージ用
+function saleSummaryText(sale) {
+  return `No.${saleNo(sale)}` + (sale.orderNo ? `／整理番号 ${sale.orderNo}` : '') + `（${timeLabel(sale.at)}）\n` +
+    sale.items.map((it) => `  ${it.name} ×${it.qty}`).join('\n') +
+    (sale.discountTotal > 0 ? `\n  割引 ${yen(-sale.discountTotal)}` : '') +
+    `\n合計 ${yen(sale.total)}`;
+}
+
+function voidSale(sale) {
+  if (!sale || sale.voided) return;
+  if (!confirm('この会計を取り消しますか？\n\n' + saleSummaryText(sale) +
+    '\n\n※ お客さんに ' + yen(sale.total) + ' を返金してください。')) return;
+  sale.voided = true;
+  sale.voidedAt = new Date().toISOString();
+  save();
+  $('#lastSale').classList.add('hidden');
+  toast('No.' + saleNo(sale) + ' を取り消しました');
+  renderHistory();
+  renderRegister();
+}
+
+function unvoidSale(sale) {
+  if (!sale || !sale.voided) return;
+  if (!confirm('この会計の取り消しを戻して、売上に戻しますか？\n\n' + saleSummaryText(sale))) return;
+  sale.voided = false;
+  delete sale.voidedAt;
+  save();
+  toast('No.' + saleNo(sale) + ' を売上に戻しました');
+  renderHistory();
+  renderRegister();
+}
+
+// 直前の（取り消されていない最新の）会計
+function lastActiveSale() {
+  const s = currentEvent().sales;
+  for (let i = s.length - 1; i >= 0; i--) if (!s[i].voided) return s[i];
+  return null;
+}
+
+$('#btnVoidLast').addEventListener('click', () => {
+  const sale = lastActiveSale();
+  if (!sale) { alert('取り消せる会計がありません。'); return; }
+  voidSale(sale);
+});
+
+function renderHistory() {
+  const ev = currentEvent();
+
+  // 日付の選択肢（会計がある日）
+  const sel = $('#historyDate');
+  const prev = sel.value;
+  const days = [...new Set(ev.sales.map((s) => dateKey(s.at)))].sort().reverse();
+  sel.innerHTML = '<option value="">すべての日</option>' +
+    days.map((k) => `<option value="${k}">${dateLabel(k)}</option>`).join('');
+  sel.value = days.includes(prev) ? prev : '';
+
+  const day = sel.value;
+  const showVoided = $('#historyShowVoided').checked;
+  const list = ev.sales
+    .filter((s) => (!day || dateKey(s.at) === day) && (showVoided || !s.voided))
+    .slice()
+    .reverse();   // 新しい順
+
+  const active = ev.sales.filter((s) => (!day || dateKey(s.at) === day) && !s.voided);
+  const voidedCount = ev.sales.filter((s) => (!day || dateKey(s.at) === day) && s.voided).length;
+  $('#historySummary').textContent = ev.sales.length
+    ? `有効 ${active.length}件／売上 ${yen(active.reduce((a, s) => a + s.total, 0))}` +
+      (voidedCount ? `（取り消し ${voidedCount}件）` : '')
+    : '';
+
+  $('#historyEmpty').classList.toggle('hidden', list.length > 0);
+  $('#historyList').innerHTML = list.map((s) => `
+    <tr class="${s.voided ? 'voided' : ''}">
+      <td>${saleNo(s)}</td>
+      <td><strong>${s.orderNo || ''}</strong></td>
+      <td>${timeLabel(s.at)}</td>
+      <td class="item-list">${saleItemsText(s)}
+        ${s.discounts && s.discounts.length
+          ? `<div class="muted">${s.discounts.map((d) => esc(d.name) + (d.count > 1 ? '×' + d.count : '')).join('、')}</div>` : ''}
+      </td>
+      <td class="num">${s.discountTotal > 0 ? yen(-s.discountTotal) : ''}</td>
+      <td class="num"><strong>${yen(s.total)}</strong></td>
+      <td class="num">${yen(s.received)}／${yen(s.change)}</td>
+      <td class="state-cell">${s.voided
+        ? `<span class="badge void">取り消し</span><div class="muted" style="font-size:12px">${timeLabel(s.voidedAt)}</div>`
+        : '<span class="badge on">有効</span>'}</td>
+      <td class="ops-cell">
+        <div class="ops">${s.voided
+          ? `<button data-act="unvoid" data-id="${s.id}">取り消しを戻す</button>`
+          : `<button data-act="void" data-id="${s.id}" class="danger">取り消す</button>`}</div>
+      </td>
+    </tr>`).join('');
+}
+
+$('#historyList').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  const sale = currentEvent().sales.find((s) => s.id === b.dataset.id);
+  if (b.dataset.act === 'void') voidSale(sale);
+  else unvoidSale(sale);
+});
+
+$('#historyDate').addEventListener('change', renderHistory);
+$('#historyShowVoided').addEventListener('change', renderHistory);
+
+/* =========================================================
+   ステップ4：経費
+   ========================================================= */
+let editingExpenseId = null;
+
+function todayKey() { return dateKey(new Date().toISOString()); }
+
+function resetExpenseForm() {
+  editingExpenseId = null;
+  $('#expenseForm').reset();
+  $('#expDate').value = todayKey();
+  $('#expFormTitle').textContent = '経費を追加';
+  $('#expSubmit').textContent = '追加';
+  $('#expCancel').classList.add('hidden');
+}
+
+function renderExpenses() {
+  const ev = currentEvent();
+  // 日付の新しい順（同じ日なら登録した順の逆）
+  const list = ev.expenses
+    .map((x, i) => ({ x, i }))
+    .sort((a, b) => (b.x.date.localeCompare(a.x.date)) || (b.i - a.i))
+    .map((o) => o.x);
+  $('#expenseEmpty').classList.toggle('hidden', list.length > 0);
+  const fromReg = list.filter((x) => x.fromRegister).reduce((s, x) => s + x.amount, 0);
+  $('#expTotal').textContent = '合計 ' + yen(list.reduce((s, x) => s + x.amount, 0)) +
+    (fromReg ? '（うちレジから ' + yen(fromReg) + '）' : '');
+  $('#expenseList').innerHTML = list.map((x) => `
+    <tr>
+      <td>${dateLabel(x.date)}</td>
+      <td>${esc(x.label)}${x.fromRegister ? ' <span class="badge void">レジから支払い</span>' : ''}</td>
+      <td class="num">${yen(x.amount)}</td>
+      <td>
+        <div class="ops">
+          <button data-act="edit" data-id="${x.id}">編集</button>
+          <button data-act="delete" data-id="${x.id}" class="danger">削除</button>
+        </div>
+      </td>
+    </tr>`).join('');
+}
+
+$('#expenseForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const date = $('#expDate').value;
+  const label = $('#expLabel').value.trim();
+  const amount = Number($('#expAmount').value);
+  const fromRegister = $('#expFromRegister').checked;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { alert('日付を入力してください。'); return; }
+  if (!label) { alert('内容を入力してください。'); return; }
+  if (!Number.isInteger(amount) || amount <= 0) { alert('金額は1以上の整数で入力してください。'); return; }
+
+  const ev = currentEvent();
+  if (editingExpenseId) {
+    const x = ev.expenses.find((y) => y.id === editingExpenseId);
+    if (x) Object.assign(x, { date, label, amount, fromRegister });
+    toast('経費「' + label + '」を更新しました');
+  } else {
+    ev.expenses.push({ id: uid('x'), date, label, amount, fromRegister });
+    toast('経費「' + label + '」を追加しました');
+  }
+  save();
+  resetExpenseForm();
+  $('#expDate').value = date;    // 続けて同じ日の経費を入れやすいように日付は残す
+  renderExpenses();
+  $('#expLabel').focus();
+});
+
+$('#expCancel').addEventListener('click', resetExpenseForm);
+
+$('#expenseList').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  const ev = currentEvent();
+  const idx = ev.expenses.findIndex((x) => x.id === b.dataset.id);
+  if (idx < 0) return;
+  const x = ev.expenses[idx];
+
+  if (b.dataset.act === 'edit') {
+    editingExpenseId = x.id;
+    $('#expDate').value = x.date;
+    $('#expLabel').value = x.label;
+    $('#expAmount').value = x.amount;
+    $('#expFromRegister').checked = !!x.fromRegister;
+    $('#expFormTitle').textContent = '経費を編集';
+    $('#expSubmit').textContent = '更新';
+    $('#expCancel').classList.remove('hidden');
+    $('#expLabel').focus();
+    return;
+  }
+  if (!confirm(`経費を削除しますか？\n\n${dateLabel(x.date)}　${x.label}　${yen(x.amount)}` +
+    (x.fromRegister ? '\n（レジの現金から支払った経費です。削除すると、レジにあるはずの現金が増えます）' : ''))) return;
+  ev.expenses.splice(idx, 1);
+  if (editingExpenseId === x.id) resetExpenseForm();
+  save();
+  renderExpenses();
+  toast('経費「' + x.label + '」を削除しました');
+});
+
+/* =========================================================
+   ステップ5：集計
+   ========================================================= */
+// 指定した日（null なら全期間）の数字をまとめて計算する
+function summarize(ev, day) {
+  const inDay = (key) => !day || key === day;
+  const sales = ev.sales.filter((s) => !s.voided && inDay(dateKey(s.at)));
+  const voidedCount = ev.sales.filter((s) => s.voided && inDay(dateKey(s.at))).length;
+  const expenses = ev.expenses.filter((x) => inDay(x.date));
+
+  const gross = sales.reduce((a, s) => a + s.subtotal, 0);
+  const discount = sales.reduce((a, s) => a + (s.discountTotal || 0), 0);
+  const net = sales.reduce((a, s) => a + s.total, 0);
+  const expense = expenses.reduce((a, x) => a + x.amount, 0);
+
+  // 商品別（商品IDごと。名前は最新の記録のものを使う）
+  const prod = new Map();
+  sales.forEach((s) => s.items.forEach((it) => {
+    const key = it.productId || ('name:' + it.name);
+    const r = prod.get(key) || { key, name: it.name, qty: 0, amount: 0 };
+    r.name = it.name;
+    r.qty += it.qty;
+    r.amount += it.price * it.qty;
+    prod.set(key, r);
+  }));
+  // 並び順：今の商品一覧の順 → 削除済みの商品は後ろ
+  const order = ev.products.map((p) => p.id);
+  const products = [...prod.values()].sort((a, b) => {
+    const ia = order.indexOf(a.key), ib = order.indexOf(b.key);
+    return (ia < 0 ? 1e9 : ia) - (ib < 0 ? 1e9 : ib);
+  });
+
+  // 割引別
+  const disc = new Map();
+  sales.forEach((s) => (s.discounts || []).forEach((d) => {
+    const key = d.discountId || ('name:' + d.name);
+    const r = disc.get(key) || { name: d.name, count: 0, amount: 0 };
+    r.name = d.name;
+    r.count += d.count || 1;
+    r.amount += d.amount;
+    disc.set(key, r);
+  }));
+  const discounts = [...disc.values()].sort((a, b) => b.amount - a.amount);
+
+  return {
+    count: sales.length, voidedCount, gross, discount, net, expense,
+    profit: net - expense, expenseCount: expenses.length, products, discounts
+  };
+}
+
+function renderSummary() {
+  const ev = currentEvent();
+
+  // 期間の選択肢：会計か経費がある日
+  const sel = $('#summaryDate');
+  const prev = sel.value;
+  const days = [...new Set([
+    ...ev.sales.map((s) => dateKey(s.at)),
+    ...ev.expenses.map((x) => x.date)
+  ])].sort();
+  sel.innerHTML = '<option value="">全期間（' + esc(ev.name) + '）</option>' +
+    days.slice().reverse().map((k) => `<option value="${k}">${dateLabel(k)}</option>`).join('');
+  sel.value = days.includes(prev) ? prev : '';
+  const day = sel.value || null;
+
+  const r = summarize(ev, day);
+
+  $('#summaryStats').innerHTML = `
+    <div class="stat"><div class="label">会計件数</div><div class="value">${r.count.toLocaleString('ja-JP')}件</div>
+      <div class="note">${r.voidedCount ? '取り消し ' + r.voidedCount + '件（含まず）' : '&nbsp;'}</div></div>
+    <div class="stat"><div class="label">売上（定価）</div><div class="value">${yen(r.gross)}</div><div class="note">&nbsp;</div></div>
+    <div class="stat"><div class="label">割引</div><div class="value">${yen(-r.discount)}</div><div class="note">&nbsp;</div></div>
+    <div class="stat"><div class="label">売上（実収入）</div><div class="value">${yen(r.net)}</div><div class="note">&nbsp;</div></div>
+    <div class="stat"><div class="label">経費</div><div class="value">${yen(r.expense)}</div>
+      <div class="note">${r.expenseCount}件</div></div>
+    <div class="stat profit ${r.profit < 0 ? 'minus' : ''}"><div class="label">利益</div><div class="value">${yen(r.profit)}</div>
+      <div class="note">実収入 − 経費</div></div>`;
+
+  // 商品別
+  $('#summaryProductsEmpty').classList.toggle('hidden', r.products.length > 0);
+  $('#summaryProducts').innerHTML = r.products.map((p) => `
+    <tr><td>${esc(p.name)}</td><td class="num">${p.qty.toLocaleString('ja-JP')}</td><td class="num">${yen(p.amount)}</td></tr>`).join('');
+  $('#summaryProductsFoot').innerHTML = r.products.length
+    ? `<tr><td>合計</td><td class="num">${r.products.reduce((a, p) => a + p.qty, 0).toLocaleString('ja-JP')}</td><td class="num">${yen(r.gross)}</td></tr>`
+    : '';
+
+  // 割引別
+  $('#summaryDiscountsEmpty').classList.toggle('hidden', r.discounts.length > 0);
+  $('#summaryDiscounts').innerHTML = r.discounts.map((d) => `
+    <tr><td>${esc(d.name)}</td><td class="num">${d.count.toLocaleString('ja-JP')}</td><td class="num">${yen(-d.amount)}</td></tr>`).join('');
+  $('#summaryDiscountsFoot').innerHTML = r.discounts.length
+    ? `<tr><td>合計</td><td class="num">${r.discounts.reduce((a, d) => a + d.count, 0).toLocaleString('ja-JP')}</td><td class="num">${yen(-r.discount)}</td></tr>`
+    : '';
+
+  // 日別（全期間を選んでいるときだけ表示）
+  $('#summaryDailyPanel').classList.toggle('hidden', !!day);
+  if (!day) {
+    $('#summaryDailyEmpty').classList.toggle('hidden', days.length > 0);
+    const rows = days.map((k) => ({ k, s: summarize(ev, k) }));
+    $('#summaryDaily').innerHTML = rows.map(({ k, s }) => `
+      <tr>
+        <td><a href="#" data-day="${k}">${dateLabel(k)}</a></td>
+        <td class="num">${s.count}</td>
+        <td class="num">${yen(s.gross)}</td>
+        <td class="num">${s.discount ? yen(-s.discount) : ''}</td>
+        <td class="num">${yen(s.net)}</td>
+        <td class="num">${yen(s.expense)}</td>
+        <td class="num" style="${s.profit < 0 ? 'color:var(--danger)' : ''}"><strong>${yen(s.profit)}</strong></td>
+      </tr>`).join('');
+  }
+}
+
+$('#summaryDate').addEventListener('change', renderSummary);
+
+// 日別の表で日付を押すと、その日の集計に切り替える
+$('#summaryDaily').addEventListener('click', (e) => {
+  const a = e.target.closest('a[data-day]');
+  if (!a) return;
+  e.preventDefault();
+  $('#summaryDate').value = a.dataset.day;
+  renderSummary();
+});
+
+/* =========================================================
+   ステップ6：釣り銭
+   ========================================================= */
+// 指定した日の準備金・売上・レジから払った経費・レジにあるはずの現金
+function cashInfo(ev, day) {
+  const float = (ev.floats && ev.floats[day]) || 0;
+  const sales = ev.sales.filter((s) => !s.voided && dateKey(s.at) === day);
+  const net = sales.reduce((a, s) => a + s.total, 0);
+  const regExps = ev.expenses.filter((x) => x.fromRegister && x.date === day);
+  const regExpense = regExps.reduce((a, x) => a + x.amount, 0);
+  return {
+    float, net, count: sales.length,
+    regExpense, regExpenseCount: regExps.length,
+    expected: float + net - regExpense
+  };
+}
+
+function renderCash() {
+  const ev = currentEvent();
+  if (!ev.floats) ev.floats = {};
+
+  // 日付の選択肢：今日 ＋ 会計がある日 ＋ 準備金を設定した日 ＋ レジから経費を払った日
+  const sel = $('#cashDate');
+  const prev = sel.value;
+  const today = todayKey();
+  const days = [...new Set([
+    today,
+    ...ev.sales.map((s) => dateKey(s.at)),
+    ...Object.keys(ev.floats),
+    ...ev.expenses.filter((x) => x.fromRegister).map((x) => x.date)
+  ])].sort().reverse();
+  sel.innerHTML = days.map((k) => `<option value="${k}">${dateLabel(k)}${k === today ? '［今日］' : ''}</option>`).join('');
+  sel.value = days.includes(prev) ? prev : today;
+  const day = sel.value;
+
+  const c = cashInfo(ev, day);
+  if (document.activeElement !== $('#floatInput')) {
+    $('#floatInput').value = (day in ev.floats) ? ev.floats[day] : '';
+  }
+  $('#cashStats').innerHTML = `
+    <div class="stat"><div class="label">準備金</div><div class="value">${yen(c.float)}</div>
+      <div class="note">${day in ev.floats ? '&nbsp;' : '未設定'}</div></div>
+    <div class="stat"><div class="label">売上（実収入）</div><div class="value">${yen(c.net)}</div>
+      <div class="note">${c.count}件</div></div>
+    <div class="stat"><div class="label">レジから払った経費</div><div class="value">${yen(-c.regExpense)}</div>
+      <div class="note">${c.regExpenseCount}件</div></div>
+    <div class="stat profit ${c.expected < 0 ? 'minus' : ''}"><div class="label">レジにあるはずの現金</div><div class="value">${yen(c.expected)}</div>
+      <div class="note">準備金 ＋ 売上 − レジから払った経費</div></div>`;
+  updateCashDiff();
+}
+
+// 実際に数えた現金との過不足
+function updateCashDiff() {
+  const v = $('#countedInput').value.trim();
+  const el = $('#cashDiff');
+  if (v === '') { el.textContent = ''; return; }
+  const counted = Math.floor(Number(v));
+  if (!Number.isFinite(counted)) { el.textContent = ''; return; }
+  const diff = counted - cashInfo(currentEvent(), $('#cashDate').value).expected;
+  if (diff === 0) {
+    el.textContent = '過不足なし ✓';
+    el.style.color = 'var(--ok)';
+  } else {
+    el.textContent = (diff > 0 ? '多い：' : '不足：') + yen(Math.abs(diff));
+    el.style.color = 'var(--danger)';
+  }
+}
+
+$('#floatForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const ev = currentEvent();
+  const day = $('#cashDate').value;
+  const v = $('#floatInput').value.trim();
+  if (v === '') {
+    if (day in ev.floats && confirm(dateLabel(day) + ' の準備金の設定を消しますか？')) {
+      delete ev.floats[day];
+      save();
+      toast('準備金の設定を消しました');
+    }
+    renderCash();
+    return;
+  }
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 0) { alert('準備金は0以上の整数で入力してください。'); return; }
+  ev.floats[day] = n;
+  save();
+  $('#floatInput').blur();
+  renderCash();
+  toast(dateLabel(day) + ' の準備金を ' + yen(n) + ' にしました');
+});
+
+$('#cashDate').addEventListener('change', () => {
+  $('#floatInput').value = '';
+  $('#countedInput').value = '';
+  renderCash();
+});
+$('#countedInput').addEventListener('input', updateCashDiff);
+
+/* =========================================================
+   ステップ7：バックアップ
+   ========================================================= */
+const APP_ID = 'drip-coffee-register';   // 学祭版（'gakusai-register'）のファイルとは区別する
+const FILE_PREFIX = 'コーヒー会計';
+const LAST_BACKUP_KEY = STORAGE_KEY + '-lastBackup';
+
+// ファイル名用の日時「20261208-1405」
+function stamp() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
+}
+
+// ファイル名に使えない文字を置き換える
+function safeName(s) {
+  return String(s).replace(/[\\/:*?"<>|\s]+/g, '_');
+}
+
+function download(filename, text, mime) {
+  const blob = new Blob([text], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// ファイルをテキストとして読む
+function readFileText(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).replace(/^﻿/, ''));
+    r.onerror = () => reject(r.error);
+    r.readAsText(file, 'utf-8');
+  });
+}
+
+function renderBackupInfo() {
+  let t = null;
+  try { t = localStorage.getItem(LAST_BACKUP_KEY); } catch (e) {}
+  $('#lastBackup').textContent = t ? '最後に書き出した日時：' + new Date(t).toLocaleString('ja-JP') : 'まだ書き出していません';
+}
+
+// --- 全データ JSON ---
+$('#btnExportJson').addEventListener('click', () => {
+  const payload = { app: APP_ID, kind: 'full', exportedAt: new Date().toISOString(), data };
+  download(`${FILE_PREFIX}_全データ_${stamp()}.json`, JSON.stringify(payload, null, 2), 'application/json');
+  try { localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString()); } catch (e) {}
+  renderBackupInfo();
+  toast('全データを書き出しました');
+});
+
+$('#btnImportJson').addEventListener('click', () => $('#fileImportJson').click());
+
+$('#fileImportJson').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';     // 同じファイルを続けて選べるように
+  if (!file) return;
+  let payload;
+  try {
+    payload = JSON.parse(await readFileText(file));
+  } catch (err) {
+    alert('ファイルを読み込めませんでした。JSONファイルか確認してください。');
+    return;
+  }
+  if (payload && payload.app === APP_ID && payload.kind === 'settings') {
+    alert('これは「商品・割引の設定」のファイルです。下の「設定を読み込む…」から読み込んでください。');
+    return;
+  }
+  const d = normalizeData(payload && payload.app === APP_ID ? payload.data : null);
+  if (!d) {
+    alert('このアプリのバックアップファイルではないか、内容が壊れています。');
+    return;
+  }
+  const salesCount = d.events.reduce((a, ev) => a + ev.sales.length, 0);
+  const msg = '今のデータをすべて消して、バックアップの内容に置き換えます。\n\n' +
+    `ファイル：${file.name}\n` +
+    (payload.exportedAt ? `書き出した日時：${new Date(payload.exportedAt).toLocaleString('ja-JP')}\n` : '') +
+    `イベント：${d.events.map((ev) => ev.name).join('、')}\n会計：${salesCount}件\n\n` +
+    '※ 念のため、先に「JSONで書き出す」で今のデータを保存しておくことをおすすめします。\n\n復元しますか？';
+  if (!confirm(msg)) return;
+  data = d;
+  save();
+  renderAll();
+  toast('バックアップから復元しました');
+});
+
+// --- CSV ---
+function csvCell(v) {
+  const s = v === null || v === undefined ? '' : String(v);
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+
+function toCsv(rows) {
+  // Excel で文字化けしないよう BOM 付き UTF-8、改行は CRLF
+  return '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+}
+
+function localDateTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${dateKey(iso)} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+function csvEvents() {
+  return $('#csvScope').value === 'all' ? data.events : [currentEvent()];
+}
+
+const CSV_BUILDERS = {
+  sales: {
+    label: '会計一覧',
+    build(events) {
+      const rows = [['イベント', 'No.', '整理番号', '日時', '状態', '取り消し日時', '内容', '小計（定価）', '割引', '割引内容', '合計', '預かり', 'お釣り']];
+      events.forEach((ev) => ev.sales.forEach((s, i) => rows.push([
+        ev.name, i + 1, s.orderNo || '', localDateTime(s.at), s.voided ? '取り消し' : '有効', localDateTime(s.voidedAt),
+        s.items.map((it) => it.name + '×' + it.qty).join(' / '),
+        s.subtotal, s.discountTotal || 0,
+        (s.discounts || []).map((d) => d.name + (d.count > 1 ? '×' + d.count : '') + ' -' + d.amount).join(' / '),
+        s.total, s.received, s.change
+      ])));
+      return rows;
+    }
+  },
+  items: {
+    label: '売上明細',
+    build(events) {
+      const rows = [['イベント', '会計No.', '日時', '状態', '商品名', '単価', '個数', '金額（定価）']];
+      events.forEach((ev) => ev.sales.forEach((s, i) => s.items.forEach((it) => rows.push([
+        ev.name, i + 1, localDateTime(s.at), s.voided ? '取り消し' : '有効', it.name, it.price, it.qty, it.price * it.qty
+      ]))));
+      return rows;
+    }
+  },
+  expenses: {
+    label: '経費',
+    build(events) {
+      const rows = [['イベント', '日付', '内容', '金額', '支払い元']];
+      events.forEach((ev) => ev.expenses
+        .slice().sort((a, b) => a.date.localeCompare(b.date))
+        .forEach((x) => rows.push([ev.name, x.date, x.label, x.amount, x.fromRegister ? 'レジの現金' : 'その他'])));
+      return rows;
+    }
+  },
+  daily: {
+    label: '日別集計',
+    build(events) {
+      const rows = [['イベント', '日付', '会計件数', '取り消し件数', '売上（定価）', '割引', '売上（実収入）', '経費', '利益', '準備金', 'レジから払った経費', 'レジにあるはずの現金']];
+      events.forEach((ev) => {
+        const days = [...new Set([...ev.sales.map((s) => dateKey(s.at)), ...ev.expenses.map((x) => x.date)])].sort();
+        days.forEach((k) => {
+          const s = summarize(ev, k);
+          const c = cashInfo(ev, k);
+          rows.push([ev.name, k, s.count, s.voidedCount, s.gross, s.discount, s.net, s.expense, s.profit, c.float, c.regExpense, c.expected]);
+        });
+        const t = summarize(ev, null);
+        if (days.length) rows.push([ev.name, '合計', t.count, t.voidedCount, t.gross, t.discount, t.net, t.expense, t.profit, '', '', '']);
+      });
+      return rows;
+    }
+  }
+};
+
+document.querySelectorAll('button[data-csv]').forEach((b) => {
+  b.addEventListener('click', () => {
+    const def = CSV_BUILDERS[b.dataset.csv];
+    const events = csvEvents();
+    const rows = def.build(events);
+    if (rows.length <= 1) { alert('書き出すデータがありません。'); return; }
+    const scope = events.length === 1 ? safeName(events[0].name) : 'すべて';
+    download(`${FILE_PREFIX}_${def.label}_${scope}_${stamp()}.csv`, toCsv(rows), 'text/csv');
+    toast(def.label + 'を書き出しました');
+  });
+});
+
+// --- 商品・割引の設定だけ ---
+$('#btnExportSettings').addEventListener('click', () => {
+  const ev = currentEvent();
+  if (ev.products.length === 0 && ev.discounts.length === 0) {
+    alert('書き出す商品・割引がありません。');
+    return;
+  }
+  const payload = {
+    app: APP_ID, kind: 'settings', exportedAt: new Date().toISOString(),
+    eventName: ev.name, products: ev.products, discounts: ev.discounts
+  };
+  download(`${FILE_PREFIX}_設定_${safeName(ev.name)}_${stamp()}.json`, JSON.stringify(payload, null, 2), 'application/json');
+  toast('商品・割引の設定を書き出しました');
+});
+
+$('#btnImportSettings').addEventListener('click', () => $('#fileImportSettings').click());
+
+$('#fileImportSettings').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  let payload;
+  try {
+    payload = JSON.parse(await readFileText(file));
+  } catch (err) {
+    alert('ファイルを読み込めませんでした。JSONファイルか確認してください。');
+    return;
+  }
+  if (payload && payload.app === APP_ID && payload.kind === 'full') {
+    alert('これは全データのバックアップファイルです。上の「JSONから復元…」を使うか、「設定を書き出す」で作ったファイルを選んでください。');
+    return;
+  }
+  if (!payload || payload.app !== APP_ID || payload.kind !== 'settings' ||
+      !Array.isArray(payload.products) || !Array.isArray(payload.discounts)) {
+    alert('このアプリの「商品・割引の設定」ファイルではありません。');
+    return;
+  }
+  // 最低限の形チェック
+  const okProducts = payload.products.every((p) => p && p.id && typeof p.name === 'string' && Number.isInteger(p.price));
+  const okDiscounts = payload.discounts.every((d) => d && d.id && ['set', 'bulk', 'total'].includes(d.type));
+  if (!okProducts || !okDiscounts) {
+    alert('ファイルの内容が壊れています。');
+    return;
+  }
+
+  const ev = currentEvent();
+  const msg = `「${ev.name}」の商品・割引を、ファイルの内容に置き換えます。\n\n` +
+    `ファイル：${file.name}` + (payload.eventName ? `（元のイベント：${payload.eventName}）` : '') + '\n' +
+    `商品：${payload.products.length}件／割引：${payload.discounts.length}件\n` +
+    `（今の商品 ${ev.products.length}件・割引 ${ev.discounts.length}件は消えます。会計・経費の記録はそのまま残ります）\n\n読み込みますか？`;
+  if (!confirm(msg)) return;
+
+  // 新しいIDを振り直す（割引が参照する商品IDも付け替える）
+  const idMap = {};
+  ev.products = payload.products.map((p) => {
+    const id = uid('p');
+    idMap[p.id] = id;
+    return { id, name: p.name, price: p.price, hidden: !!p.hidden, drip: p.drip !== false };
+  });
+  ev.discounts = JSON.parse(JSON.stringify(payload.discounts)).map((d) => {
+    d.id = uid('d');
+    if (Array.isArray(d.items)) d.items.forEach((it) => { if (idMap[it.productId]) it.productId = idMap[it.productId]; });
+    return d;
+  });
+  save();
+  renderAll();
+  toast('商品・割引の設定を読み込みました');
+});
+
+/* =========================================================
+   全体の再描画
+   ========================================================= */
+function renderAll() {
+  cart = [];
+  discountOverride = {};
+  $('#received').value = '';
+  $('#lastSale').classList.add('hidden');
+  renderEventSelect();
+  resetProductForm();
+  renderProducts();
+  resetDiscountForm();
+  renderDiscounts();
+  renderRegister();
+  renderDrip();
+  renderHistory();
+  resetExpenseForm();
+  renderExpenses();
+  $('#summaryDate').value = '';
+  renderSummary();
+  $('#cashDate').value = '';
+  $('#countedInput').value = '';
+  renderCash();
+  renderBackupInfo();
+}
+
+// 起動
+renderAll();
+let firstTab = 'register';
+try { firstTab = localStorage.getItem(STORAGE_KEY + '-tab') || 'register'; } catch (e) {}
+showTab(document.getElementById('tab-' + firstTab) ? firstTab : 'register');
+</script>
+</body>
+</html>
